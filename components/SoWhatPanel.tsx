@@ -133,7 +133,7 @@ export default function SoWhatPanel() {
   )
 }
 
-function VoiceContent({ v }: { v: Voice }) {
+export function VoiceContent({ v }: { v: Voice }) {
   return (
     <div className="panel-body">
       <div className="voice-meta">
@@ -164,7 +164,7 @@ const LIFECYCLE_META: Record<string, { label: string; color: string; desc: strin
   fading:      { label: 'Fading',      color: '#94a3b8', desc: 'Losing relevance — monitor for exit' },
 }
 
-function ThemeContent({ t, metrics }: { t: Theme; metrics: GraphMetrics | null }) {
+export function ThemeContent({ t, metrics }: { t: Theme; metrics: GraphMetrics | null }) {
   const meta = LIFECYCLE_META[t.status] ?? LIFECYCLE_META.established
   const pw    = metrics?.portfolioWeight.get(t.id) ?? 0
   const pwMax = metrics?.portfolioWeightMax ?? 1
@@ -242,7 +242,7 @@ const STATUS_META: Record<string, { label: string; color: string; desc: string }
   neutral:    { label: 'Neutral',    color: '#94a3b8', desc: 'Insufficient signal to validate or challenge' },
 }
 
-function ThesisContent({ th, neighbors, eg, metrics }: { th: Thesis; neighbors: NeighborInfo[]; eg: EngineGraph; metrics: GraphMetrics | null }) {
+export function ThesisContent({ th, neighbors, eg, metrics }: { th: Thesis; neighbors: NeighborInfo[]; eg: EngineGraph; metrics: GraphMetrics | null }) {
   const portfolioHoldings = neighbors.filter(n => n.entity.type === 'holding')
   const sm = STATUS_META[th.status] ?? STATUS_META.neutral
   const evidenceScore = metrics?.evidenceScore.get(th.id)
@@ -346,7 +346,7 @@ function ThesisContent({ th, neighbors, eg, metrics }: { th: Thesis; neighbors: 
   )
 }
 
-function HoldingContent({ h, neighbors: _n, eg: _eg, metrics }: { h: Instrument; neighbors: NeighborInfo[]; eg: EngineGraph; metrics: GraphMetrics | null }) {
+export function HoldingContent({ h, neighbors: _n, eg: _eg, metrics }: { h: Instrument; neighbors: NeighborInfo[]; eg: EngineGraph; metrics: GraphMetrics | null }) {
   const mcStr = h.marketCap
     ? h.marketCap >= 1000 ? `$${(h.marketCap / 1000).toFixed(1)}T` : `$${h.marketCap}B`
     : null

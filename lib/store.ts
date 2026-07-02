@@ -58,6 +58,10 @@ interface MapStore {
   // derived metrics (computed once on graph build, used by rendering + panels)
   graphMetrics: GraphMetrics | null
   setGraphMetrics: (m: GraphMetrics) => void
+
+  // briefing day selection
+  selectedDay: string
+  setSelectedDay: (d: string) => void
 }
 
 export const useMapStore = create<MapStore>((set) => ({
@@ -102,4 +106,7 @@ export const useMapStore = create<MapStore>((set) => ({
 
   graphMetrics: null,
   setGraphMetrics: (m) => set({ graphMetrics: m }),
+
+  selectedDay: '2026-06-30',
+  setSelectedDay: (d) => set({ selectedDay: d }),
 }))
