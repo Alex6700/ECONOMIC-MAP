@@ -146,65 +146,81 @@ interface Connector {
   pathId: string
 }
 
+// Build a flat map: stepIdx → { col, y, type }
+function buildStepPositions(cols: Column[], chain: ThesisValidationSignal['chain']) {
+  const pos = new Map<number, { col: Column; y: number; type: string }>()
+  for (const col of cols) {
+    for (const step of col.steps) {
+      pos.set(step.stepIdx, { col, y: step.y, type: chain[step.stepIdx].type })
+    }
+  }
+  return pos
+}
+
 function computeConnectors(
   signal: ThesisValidationSignal,
   cols: Column[],
   graph: EngineGraph,
 ): Connector[] {
   const connectors: Connector[] = []
+  const stepPos = buildStepPositions(cols, signal.chain)
 
-  for (let ci = 0; ci < cols.length - 1; ci++) {
-    const fromCol = cols[ci]
-    const toCol = cols[ci + 1]
+  // Connect each consecutive pair of chain steps
+  for (let i = 0; i < signal.chain.length - 1; i++) {
+    const fromInfo = stepPos.get(i)
+    const toInfo = stepPos.get(i + 1)
+    if (!fromInfo || !toInfo) continue
 
-    // For each step in fromCol, connect to corresponding step in toCol
-    for (const fromStep of fromCol.steps) {
-      for (const toStep of toCol.steps) {
-        // Only connect consecutive chain steps
-        const fromChainIdx = fromStep.stepIdx
-        const toChainIdx = toStep.stepIdx
-        // Connect each step to the next in the chain
-        if (toChainIdx !== fromChainIdx + 1) continue
+    const fromBounds = getChipBounds(fromInfo.col, fromInfo.y, fromInfo.type)
+    const toBounds   = getChipBounds(toInfo.col,   toInfo.y,   toInfo.type)
 
-        const fromBounds = getChipBounds(fromCol, fromStep.y, signal.chain[fromChainIdx].type)
-        const toBounds = getChipBounds(toCol, toStep.y, signal.chain[toChainIdx].type)
+    // For same-column or close horizontal distance: connect bottom→top
+    const fromSameCol = fromInfo.col === toInfo.col
+    let x1: number, y1: number, x2: number, y2: number
 
-        const x1 = fromBounds.x + fromBounds.w
-        const y1 = fromBounds.y + fromBounds.h / 2
-        const x2 = toBounds.x
-        const y2 = toBounds.y + toBounds.h / 2
-
-        const midX = (x1 + x2) / 2
-        const above = ci % 2 === 0
-
-        // Get mechanism text from edges if available
-        const fromNodeId = signal.chain[fromChainIdx].node
-        const toNodeId = signal.chain[toChainIdx].node
-        let mechText = signal.mechanism
-        const edges = graph.edgesBySource.get(fromNodeId) ?? []
-        const edge = edges.find(e => e.target === toNodeId)
-        if (edge) {
-          mechText = edge.mechanismText
-        }
-        // Truncate
-        if (mechText.length > 44) mechText = mechText.slice(0, 41) + '…'
-
-        connectors.push({
-          x1, y1, x2, y2,
-          cx1: midX, cy1: y1,
-          cx2: midX, cy2: y2,
-          labelX: midX,
-          labelY: above ? Math.min(y1, y2) - 8 : Math.max(y1, y2) + 16,
-          above,
-          mechText,
-          pathId: `conn-${signal.thesisId}-${ci}-${fromChainIdx}-${toChainIdx}`,
-        })
-      }
+    if (fromSameCol) {
+      // Vertical connector: bottom of from chip → top of to chip
+      x1 = fromBounds.x + fromBounds.w / 2
+      y1 = fromBounds.y + fromBounds.h
+      x2 = toBounds.x + toBounds.w / 2
+      y2 = toBounds.y
+    } else {
+      // Horizontal connector: right midpoint → left midpoint
+      x1 = fromBounds.x + fromBounds.w
+      y1 = fromBounds.y + fromBounds.h / 2
+      x2 = toBounds.x
+      y2 = toBounds.y + toBounds.h / 2
     }
+
+    const midX = (x1 + x2) / 2
+    const above = i % 2 === 0
+
+    // Get mechanism text from edges
+    const fromNodeId = signal.chain[i].node
+    const toNodeId = signal.chain[i + 1].node
+    let mechText = signal.mechanism
+    const edgesFrom = graph.edgesBySource.get(fromNodeId) ?? []
+    const edge = edgesFrom.find(e => e.target === toNodeId)
+    if (edge) mechText = edge.mechanismText
+    if (mechText.length > 44) mechText = mechText.slice(0, 41) + '…'
+
+    const labelX = fromSameCol ? x1 + 30 : midX
+    const labelY = fromSameCol
+      ? (y1 + y2) / 2
+      : (above ? Math.min(y1, y2) - 8 : Math.max(y1, y2) + 16)
+
+    connectors.push({
+      x1, y1, x2, y2,
+      cx1: midX, cy1: y1,
+      cx2: midX, cy2: y2,
+      labelX,
+      labelY,
+      above,
+      mechText,
+      pathId: `conn-${signal.thesisId}-${i}`,
+    })
   }
 
-  // Also connect consecutive steps that span multiple columns
-  // (theme steps to holding steps)
   return connectors
 }
 

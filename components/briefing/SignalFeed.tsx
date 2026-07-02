@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
 import type { EngineGraph } from '@/lib/engine/types'
 import type { GraphMetrics } from '@/lib/engine/metrics'
 import type { RankedSignal } from '@/lib/engine/ranking'

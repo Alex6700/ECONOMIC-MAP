@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import Link from 'next/link'
-import type { ThesisValidationSignal, Instrument } from '@/lib/engine/types'
+import type { ThesisValidationSignal } from '@/lib/engine/types'
 import type { RankedSignal } from '@/lib/engine/ranking'
 import type { EngineGraph } from '@/lib/engine/types'
 import { getEvidenceRange } from '@/lib/engine/ranking'
@@ -34,9 +34,11 @@ function buildSoWhat(signal: ThesisValidationSignal, graph: EngineGraph): string
     ? 'Challenges'
     : 'Touches'
 
-  // Get thesis title from chain or fallback
-  const thesisChip = signal.chain.find(c => c.type === 'thesis')
-  const thesisLabel = thesisChip?.label ?? signal.thesisId.replace('TH_', '').toLowerCase()
+  // Get thesis title from graph entity
+  const thesisEntity = graph.nodes.get(signal.thesisId)
+  const thesisLabel = thesisEntity?.type === 'thesis'
+    ? thesisEntity.title
+    : signal.thesisId.replace('TH_', '').toLowerCase()
 
   return `${statusVerb} your ${thesisLabel} thesis — evidence ${prevPct}% → ${curPct}% (${deltaStr}). ${holdingParts}`
 }
