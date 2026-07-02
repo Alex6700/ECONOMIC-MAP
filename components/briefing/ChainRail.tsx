@@ -14,14 +14,21 @@ interface Props {
 }
 
 // ── Layout constants ──────────────────────────────────────────────────────────
+// Fixed internal coordinate system: both the SVG underlay and the DOM chips are
+// positioned in the same RAIL_WIDTH × RAIL_HEIGHT pixel space, 1:1 (no viewBox
+// scaling) — otherwise connectors and chips drift apart.
+const RAIL_WIDTH = 800
 const RAIL_HEIGHT = 250
 const CENTER_Y = 110
-const NODE_SPREAD = 34
 
 // Column widths per section
 const COL_SOURCE_W = 190
 const COL_THEME_W = 160
 const COL_IMPACT_W = 190
+
+// Chip heights (fixed — connector anchors depend on them)
+const VOICE_CHIP_H = 96
+const THEME_CHIP_H = 68
 
 // Holding chip sizes
 const HOLD_CHIP_H = 38
@@ -54,11 +61,20 @@ interface Column {
   steps: Array<{ stepIdx: number; y: number }>
 }
 
+// Trailing consecutive holdings form the IMPACT group; everything before them
+// is the sequential part of the chain (voice → theme → theme …).
+function findImpactStart(chain: ThesisValidationSignal['chain']): number {
+  let impactStart = chain.length
+  while (impactStart > 1 && chain[impactStart - 1].type === 'holding') impactStart--
+  return impactStart
+}
+
 function computeColumns(signal: ThesisValidationSignal): Column[] {
   const chain = signal.chain
   const cols: Column[] = []
+  const impactStart = findImpactStart(chain)
 
-  // SOURCE column: first step (always voice)
+  // SOURCE column: first step (always voice), anchored at the left edge
   cols.push({
     x: 0,
     width: COL_SOURCE_W,
@@ -66,71 +82,47 @@ function computeColumns(signal: ThesisValidationSignal): Column[] {
     steps: [{ stepIdx: 0, y: CENTER_Y }],
   })
 
-  // Intermediate theme columns (steps 1..n-2 if they are themes, or holdings)
-  const intermediateSteps = chain.slice(1, chain.length - 1)
-  // Group holdings at end into IMPACT column; themes get their own column
-  const themeSteps: number[] = []
-  const impactHoldingSteps: number[] = []
-
-  for (let i = 0; i < intermediateSteps.length; i++) {
-    const step = intermediateSteps[i]
-    if (step.type === 'theme') {
-      themeSteps.push(i + 1) // original index in chain
-    } else {
-      impactHoldingSteps.push(i + 1)
-    }
-  }
-  // Last step always goes to IMPACT column
-  const lastIdx = chain.length - 1
-  const lastStep = chain[lastIdx]
-
-  // Build theme columns
-  let currentX = COL_SOURCE_W
-  for (const stepIdx of themeSteps) {
+  // Sequential middle steps get one column each, evenly distributed in the span
+  // between SOURCE's right edge and IMPACT's left edge.
+  const impactX = RAIL_WIDTH - COL_IMPACT_W
+  const span = impactX - COL_SOURCE_W
+  const k = impactStart - 1
+  const colW = Math.min(COL_THEME_W, k > 0 ? span / k - 12 : COL_THEME_W)
+  const gap = k > 0 ? (span - k * colW) / (k + 1) : 0
+  for (let i = 1; i < impactStart; i++) {
     cols.push({
-      x: currentX,
-      width: COL_THEME_W,
+      x: COL_SOURCE_W + gap * i + colW * (i - 1),
+      width: colW,
       label: '',
-      steps: [{ stepIdx, y: CENTER_Y }],
+      steps: [{ stepIdx: i, y: CENTER_Y }],
     })
-    currentX += COL_THEME_W
   }
 
-  // IMPACT column: remaining holding steps + last step
-  const allImpactSteps = [...impactHoldingSteps]
-  if (!allImpactSteps.includes(lastIdx)) {
-    allImpactSteps.push(lastIdx)
+  // IMPACT column: trailing holdings stacked top-down, anchored at the right edge
+  const impactSteps: Array<{ stepIdx: number; y: number }> = []
+  for (let i = impactStart, j = 0; i < chain.length; i++, j++) {
+    impactSteps.push({ stepIdx: i, y: HOLD_STEP_Y + j * (HOLD_CHIP_H + 10) })
   }
-
-  // Y-positions for holdings in impact column
-  const holdingSteps = allImpactSteps.filter(i => chain[i].type === ('holding' as string))
-  const holdingYs = holdingSteps.map((_, i) => HOLD_STEP_Y + i * (HOLD_CHIP_H + 10))
-
-  const impactColSteps = allImpactSteps.map((stepIdx, i) => ({
-    stepIdx,
-    y: holdingYs[i] ?? CENTER_Y,
-  }))
-
   cols.push({
-    x: currentX,
+    x: impactX,
     width: COL_IMPACT_W,
     label: 'IMPACT',
-    steps: impactColSteps,
+    steps: impactSteps,
   })
 
   return cols
 }
 
-// Get chip bounds given column and y-position
+// Get chip bounds given column and y-position (y = chip center)
 function getChipBounds(col: Column, y: number, type: string) {
   if (type === 'voice') {
-    return { x: col.x + 4, y: y - 38, w: col.width - 8, h: 76 }
+    return { x: col.x + 4, y: y - VOICE_CHIP_H / 2, w: col.width - 8, h: VOICE_CHIP_H }
   }
   if (type === 'theme') {
-    return { x: col.x + 4, y: y - 32, w: col.width - 8, h: 64 }
+    return { x: col.x + 4, y: y - THEME_CHIP_H / 2, w: col.width - 8, h: THEME_CHIP_H }
   }
-  // holding or thesis
-  return { x: col.x + 4, y: y - 19, w: HOLD_CHIP_W, h: HOLD_CHIP_H }
+  // holding: centered horizontally within its column
+  return { x: col.x + (col.width - HOLD_CHIP_W) / 2, y: y - HOLD_CHIP_H / 2, w: HOLD_CHIP_W, h: HOLD_CHIP_H }
 }
 
 // ── Connector bezier paths ────────────────────────────────────────────────────
@@ -141,7 +133,7 @@ interface Connector {
   cx1: number; cy1: number
   cx2: number; cy2: number
   labelX: number; labelY: number
-  above: boolean
+  anchor: 'middle' | 'end'
   mechText: string
   pathId: string
 }
@@ -164,61 +156,78 @@ function computeConnectors(
 ): Connector[] {
   const connectors: Connector[] = []
   const stepPos = buildStepPositions(cols, signal.chain)
+  const chain = signal.chain
+  const impactStart = findImpactStart(chain)
+  const lastSeqIdx = impactStart - 1
 
-  // Connect each consecutive pair of chain steps
-  for (let i = 0; i < signal.chain.length - 1; i++) {
+  // signal.mechanism reads "phrase → phrase → phrase" — segment i is the fallback
+  // label for hop i when no explicit edge exists between the two nodes.
+  const mechSegs = signal.mechanism.split('→').map(s => s.trim())
+
+  const mechFor = (fromIdx: number, toIdx: number, hopIdx: number, maxLen: number): string => {
+    const fromNodeId = chain[fromIdx].node
+    const toNodeId = chain[toIdx].node
+    const edge =
+      (graph.edgesBySource.get(fromNodeId) ?? []).find(e => e.target === toNodeId) ??
+      (graph.edgesBySource.get(toNodeId) ?? []).find(e => e.target === fromNodeId)
+    let mech = edge?.mechanismText ?? mechSegs[hopIdx] ?? ''
+    if (mech.length > maxLen) mech = mech.slice(0, maxLen - 3) + '…'
+    return mech
+  }
+
+  const rightEdge = (b: { x: number; y: number; w: number; h: number }) =>
+    ({ x: b.x + b.w, y: b.y + b.h / 2 })
+  const leftEdge = (b: { x: number; y: number; w: number; h: number }) =>
+    ({ x: b.x, y: b.y + b.h / 2 })
+
+  // 1. Sequential hops: voice → theme → theme … (horizontal). Labels float
+  //    entirely ABOVE or BELOW the chip band (alternating) — the SVG renders
+  //    underneath the chips, so any label inside the band gets hidden by them.
+  for (let i = 0; i < lastSeqIdx; i++) {
     const fromInfo = stepPos.get(i)
     const toInfo = stepPos.get(i + 1)
     if (!fromInfo || !toInfo) continue
-
-    const fromBounds = getChipBounds(fromInfo.col, fromInfo.y, fromInfo.type)
-    const toBounds   = getChipBounds(toInfo.col,   toInfo.y,   toInfo.type)
-
-    // For same-column or close horizontal distance: connect bottom→top
-    const fromSameCol = fromInfo.col === toInfo.col
-    let x1: number, y1: number, x2: number, y2: number
-
-    if (fromSameCol) {
-      // Vertical connector: bottom of from chip → top of to chip
-      x1 = fromBounds.x + fromBounds.w / 2
-      y1 = fromBounds.y + fromBounds.h
-      x2 = toBounds.x + toBounds.w / 2
-      y2 = toBounds.y
-    } else {
-      // Horizontal connector: right midpoint → left midpoint
-      x1 = fromBounds.x + fromBounds.w
-      y1 = fromBounds.y + fromBounds.h / 2
-      x2 = toBounds.x
-      y2 = toBounds.y + toBounds.h / 2
-    }
-
-    const midX = (x1 + x2) / 2
+    const from = rightEdge(getChipBounds(fromInfo.col, fromInfo.y, fromInfo.type))
+    const to   = leftEdge(getChipBounds(toInfo.col, toInfo.y, toInfo.type))
+    const midX = (from.x + to.x) / 2
     const above = i % 2 === 0
-
-    // Get mechanism text from edges
-    const fromNodeId = signal.chain[i].node
-    const toNodeId = signal.chain[i + 1].node
-    let mechText = signal.mechanism
-    const edgesFrom = graph.edgesBySource.get(fromNodeId) ?? []
-    const edge = edgesFrom.find(e => e.target === toNodeId)
-    if (edge) mechText = edge.mechanismText
-    if (mechText.length > 44) mechText = mechText.slice(0, 41) + '…'
-
-    const labelX = fromSameCol ? x1 + 30 : midX
-    const labelY = fromSameCol
-      ? (y1 + y2) / 2
-      : (above ? Math.min(y1, y2) - 8 : Math.max(y1, y2) + 16)
-
     connectors.push({
-      x1, y1, x2, y2,
-      cx1: midX, cy1: y1,
-      cx2: midX, cy2: y2,
-      labelX,
-      labelY,
-      above,
-      mechText,
+      x1: from.x, y1: from.y, x2: to.x, y2: to.y,
+      cx1: midX, cy1: from.y, cx2: midX, cy2: to.y,
+      labelX: midX,
+      labelY: above ? CENTER_Y - VOICE_CHIP_H / 2 - 14 : CENTER_Y + VOICE_CHIP_H / 2 + 22,
+      anchor: 'middle',
+      mechText: mechFor(i, i + 1, i, 52),
       pathId: `conn-${signal.thesisId}-${i}`,
     })
+  }
+
+  // 2. Fan-out: the last sequential node connects to EVERY impact holding in
+  //    parallel — they are simultaneous consequences, not a causal sequence.
+  //    Labels sit just above each connector's landing point, right-aligned and
+  //    truncated to fit the free zone between the last theme column and the
+  //    holdings (full text available via <title> tooltip).
+  const fanFromInfo = stepPos.get(lastSeqIdx)
+  if (fanFromInfo) {
+    const fromBounds = getChipBounds(fanFromInfo.col, fanFromInfo.y, fanFromInfo.type)
+    const from = rightEdge(fromBounds)
+    for (let i = impactStart, j = 0; i < chain.length; i++, j++) {
+      const toInfo = stepPos.get(i)
+      if (!toInfo) continue
+      const to = leftEdge(getChipBounds(toInfo.col, toInfo.y, toInfo.type))
+      const midX = (from.x + to.x) / 2
+      // ~5.7px per char at 10px font; keep the label inside [fromBounds right, to.x]
+      const fanMaxChars = Math.max(12, Math.floor((to.x - 10 - from.x) / 5.7))
+      connectors.push({
+        x1: from.x, y1: from.y, x2: to.x, y2: to.y,
+        cx1: midX, cy1: from.y, cx2: midX, cy2: to.y,
+        labelX: to.x - 8,
+        labelY: to.y - 14,
+        anchor: 'end',
+        mechText: mechFor(lastSeqIdx, i, lastSeqIdx + j, fanMaxChars),
+        pathId: `conn-${signal.thesisId}-fan-${j}`,
+      })
+    }
   }
 
   return connectors
@@ -231,7 +240,6 @@ export default function ChainRail({ signal, graph, onChipClick }: Props) {
   const cols = useMemo(() => computeColumns(signal), [signal])
   const connectors = useMemo(() => computeConnectors(signal, cols, graph), [signal, cols, graph])
 
-  const totalWidth = cols.reduce((sum, c) => sum + c.width, 0)
   const statusColor = SIGNAL_STATUS_COLORS[signal.status] ?? '#94a3b8'
 
   // Animate draw-on on expand
@@ -265,15 +273,14 @@ export default function ChainRail({ signal, graph, onChipClick }: Props) {
   const impactCol = cols[cols.length - 1]
 
   return (
-    <div className="chain-rail-container" style={{ width: '100%', height: RAIL_HEIGHT }}>
-      {/* SVG underlay for connectors */}
+    <div className="chain-rail-container" style={{ width: RAIL_WIDTH, height: RAIL_HEIGHT, margin: '12px auto' }}>
+      {/* SVG underlay for connectors — same pixel space as the chips, 1:1, no scaling */}
       <svg
         ref={svgRef}
         className="chain-rail-svg"
-        width="100%"
+        width={RAIL_WIDTH}
         height={RAIL_HEIGHT}
-        viewBox={`0 0 ${totalWidth} ${RAIL_HEIGHT}`}
-        preserveAspectRatio="xMidYMid meet"
+        viewBox={`0 0 ${RAIL_WIDTH} ${RAIL_HEIGHT}`}
       >
         {/* Arrowhead marker */}
         <defs>
@@ -308,7 +315,7 @@ export default function ChainRail({ signal, graph, onChipClick }: Props) {
             <text
               x={c.labelX}
               y={c.labelY}
-              textAnchor="middle"
+              textAnchor={c.anchor}
               fontSize="10"
               fill="#94a3b8"
               style={{ pointerEvents: 'none', userSelect: 'none' }}
@@ -333,9 +340,6 @@ export default function ChainRail({ signal, graph, onChipClick }: Props) {
                 {col.label}
               </span>
             )}
-            {ci === 0 && (
-              <span className="cr-col-label" style={{ left: col.x + 6 }}>SOURCE</span>
-            )}
 
             {col.steps.map(({ stepIdx, y }) => {
               const step = signal.chain[stepIdx]
@@ -354,6 +358,8 @@ export default function ChainRail({ signal, graph, onChipClick }: Props) {
                       left: bounds.x,
                       top: bounds.y,
                       width: bounds.w,
+                      height: bounds.h,
+                      overflow: 'hidden',
                       borderColor: v.avatarColor + '55',
                     }}
                     onClick={() => onChipClick(step.node)}
@@ -391,24 +397,28 @@ export default function ChainRail({ signal, graph, onChipClick }: Props) {
                       left: bounds.x,
                       top: bounds.y,
                       width: bounds.w,
+                      height: bounds.h,
+                      overflow: 'hidden',
                       borderColor: statusColor + '44',
                     }}
                     onClick={() => onChipClick(step.node)}
                     title={t.label}
                   >
                     <div className="cr-theme-label">{t.label}</div>
-                    <StatusPill status={t.status} />
-                    {t.conflictScore > 50 && (
-                      <span className="cr-conflict-icon" title="Contested — conflicting voices">⚠</span>
-                    )}
-                    {sparkValues.length >= 2 && (
-                      <Sparkline
-                        values={sparkValues}
-                        width={44}
-                        height={14}
-                        color={statusColor}
-                      />
-                    )}
+                    <div className="cr-theme-meta-row">
+                      <StatusPill status={t.status} />
+                      {t.conflictScore > 50 && (
+                        <span className="cr-conflict-icon" title="Contested — conflicting voices">⚠</span>
+                      )}
+                      {sparkValues.length >= 2 && (
+                        <Sparkline
+                          values={sparkValues}
+                          width={44}
+                          height={14}
+                          color={statusColor}
+                        />
+                      )}
+                    </div>
                   </div>
                 )
               }

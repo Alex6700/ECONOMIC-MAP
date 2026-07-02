@@ -138,7 +138,7 @@ export const theses: Thesis[] = [
     direction: 'long',
     conviction: 0.80,
     impact: 0.80,
-    status: 'validated',
+    status: 'challenged',
     fiscalYear: 2026,
     fiscalQuarter: 1,
     description: 'Policy ambition and physical reality diverge. The transition is real but slower than models suggest — creating long-duration commodity and utility opportunities.',
