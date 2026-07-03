@@ -63,6 +63,18 @@ function lastChainNodeId(signal: ThesisValidationSignal): string {
   return signal.chain[signal.chain.length - 1].node
 }
 
+// signal.summary is a full hand-authored paragraph (unused elsewhere in
+// Pulse — only Orbit's legacy TakeawayCard/SignalPanel read it). Its first
+// sentence reads like real editorial copy instead of the mechanical
+// "Validates/Challenges your X thesis — evidence Y% -> Z%" template, so the
+// Lead card uses it as its compact one-line summary; the full mechanical
+// so-what and full paragraph still exist for the "also moved" rows and the
+// expanded detail, where the extra precision earns its space.
+function firstSentence(text: string): string {
+  const idx = text.indexOf('. ')
+  return idx === -1 ? text : text.slice(0, idx + 1)
+}
+
 // No `.slice(...) + '…'` here — affectedHoldings is capped to a small count
 // by construction in seed.ts (never more than 4), so this is a list-length
 // cap, not a text truncation; the sentence itself is never cut.
@@ -238,6 +250,19 @@ function PortfolioSignature({ signal }: { signal: ThesisValidationSignal }) {
 
 // ─── Card ──────────────────────────────────────────────────────────────────
 
+function ImpactChips({ signal }: { signal: ThesisValidationSignal }) {
+  if (signal.affectedHoldings.length === 0) return null
+  return (
+    <div className="impact-holding-chips">
+      {signal.affectedHoldings.map(ah => (
+        <span key={ah.id} className={`impact-holding-chip ${ah.direction}`}>
+          {ah.ticker} {ah.direction === 'up' ? '↑' : ah.direction === 'down' ? '↓' : '→'}
+        </span>
+      ))}
+    </div>
+  )
+}
+
 export default function StoryCard({
   ranked, storyType, graph, metrics, isExpanded, onToggle, variant = 'list', portfolioFocusOn = false,
 }: Props) {
@@ -247,10 +272,17 @@ export default function StoryCard({
   const soWhat = useMemo(() => buildSoWhat(signal, graph), [signal, graph])
   const lastNodeId = lastChainNodeId(signal)
   const isLead = variant === 'lead'
-  // In compact 'list' mode the signature/so-what are only worth the vertical
-  // space once the row is expanded — the collapsed row is headline + impact
-  // only, so "also moved" reads as a scannable list, not five more full cards.
-  const showBody = isLead || isExpanded
+
+  // Scoped to the whole thesis (buildChorus hops through all of its connected
+  // themes), matching EvidenceDrilldown's own computation below — scoping this
+  // to just the chain's first theme would miss voices attached to a sibling
+  // theme of the same thesis (e.g. Powell's refute lands on T_NUCLEAR, not
+  // T_RATES, for the Higher-for-Longer signal under the Energy thesis).
+  const chorus = useMemo(() => buildChorus(signal.thesisId, graph), [signal.thesisId, graph])
+  const chorusVisible = chorus.slice(0, 3)
+  const chorusExtra = chorus.length - chorusVisible.length
+  const chorusSupports = chorus.filter(c => c.stance === 'supports').length
+  const chorusRefutes = chorus.filter(c => c.stance === 'refutes').length
 
   // ChainRail's onChipClick previously opened a side-panel (EntityDrawer) in
   // V1 Briefing. Pulse bans side drawers entirely (§2.1/§2.4), so chip clicks
@@ -258,57 +290,79 @@ export default function StoryCard({
   // rather than introducing a new drawer surface.
   const handleChipClick = (nodeId: string) => router.push(`/map?focus=${nodeId}`)
 
-  return (
-    <div className={`story-card story-card-${storyType}${isExpanded ? ' expanded' : ''}${isLead ? ' story-card-lead' : ' story-card-list'}`}>
-      <button type="button" className="story-card-header" onClick={onToggle} aria-expanded={isExpanded}>
-        <div className="story-card-top-row">
-          <span className={`story-type-badge ${meta.className}`}>{meta.label}</span>
-          <span className={`signal-status-pill ${signal.status}`}>{signal.status}</span>
-          {portfolioFocusOn && isLead && signal.status !== 'neutral' && (
-            <span className={`story-portfolio-badge ${signal.status}`}>
-              {signal.status === 'validated' ? 'Confirms your thesis' : 'Challenges your thesis'}
-            </span>
-          )}
-          <span className="story-card-date">{signal.date.slice(5).replace('-', '/')}</span>
-        </div>
-        <div className="signal-headline">{signal.headline}</div>
-        {showBody && <div className="signal-sowhat"><strong>So what:</strong> {soWhat}</div>}
-      </button>
+  const detail = isExpanded && (
+    <div className="story-card-drilldown">
+      <div className="story-card-signature-wrap">
+        {storyType === 'macro' && <MacroSignature signal={signal} graph={graph} />}
+        {storyType === 'chorus' && <ChorusSignature signal={signal} graph={graph} />}
+        {storyType === 'divergence' && <DivergenceSignature signal={signal} graph={graph} />}
+        {storyType === 'far_connection' && (
+          <FarConnectionSignature signal={signal} graph={graph} onChipClick={handleChipClick} />
+        )}
+        {storyType === 'portfolio' && <PortfolioSignature signal={signal} />}
+      </div>
+      <EvidenceDrilldown entityId={signal.thesisId} graph={graph} metrics={metrics} />
+      <div className="story-card-links">
+        <Link href={`/map?focus=${lastNodeId}`} className="story-card-link">Open in Map →</Link>
+        <Link href={`/threads/${lastNodeId}`} className="story-card-link">Open in Threads →</Link>
+      </div>
+    </div>
+  )
 
-      {showBody && (
-        <div className="story-card-signature-wrap">
-          {storyType === 'macro' && <MacroSignature signal={signal} graph={graph} />}
-          {storyType === 'chorus' && <ChorusSignature signal={signal} graph={graph} />}
-          {storyType === 'divergence' && <DivergenceSignature signal={signal} graph={graph} />}
-          {storyType === 'far_connection' && (
-            <FarConnectionSignature signal={signal} graph={graph} onChipClick={handleChipClick} />
-          )}
-          {storyType === 'portfolio' && <PortfolioSignature signal={signal} />}
-        </div>
-      )}
-
-      {signal.affectedHoldings.length > 0 && (
-        <div className="story-card-impact-footer">
-          <span className="story-card-impact-label">Impact on you</span>
-          <div className="impact-holding-chips">
-            {signal.affectedHoldings.map(ah => (
-              <span key={ah.id} className={`impact-holding-chip ${ah.direction}`}>
-                {ah.ticker} {ah.direction === 'up' ? '↑' : ah.direction === 'down' ? '↓' : '→'}
+  if (isLead) {
+    return (
+      <div className={`story-card story-card-lead${isExpanded ? ' expanded' : ''}`}>
+        <button type="button" className="lead-header" onClick={onToggle} aria-expanded={isExpanded}>
+          <div className="lead-eyebrow-row">
+            <span className="lead-eyebrow">The lead</span>
+            {portfolioFocusOn && signal.status !== 'neutral' && (
+              <span className={`lead-portfolio-badge ${signal.status}`}>
+                {signal.status === 'validated' ? 'Confirms your thesis' : 'Challenges your thesis'}
               </span>
-            ))}
+            )}
           </div>
-        </div>
-      )}
+          <div className="lead-headline">{signal.headline}</div>
+          <p className="lead-summary">{firstSentence(signal.summary)}</p>
+          <div className="lead-meta-row">
+            <div className="lead-chorus-inline">
+              {chorus.length > 0 && (
+                <>
+                  <div className="lead-chorus-avatars">
+                    {chorusVisible.map((c, i) => (
+                      <span
+                        key={c.voice.id}
+                        className="lead-chorus-avatar"
+                        style={{ background: c.voice.avatarColor + '33', color: c.voice.avatarColor, zIndex: chorusVisible.length - i }}
+                        title={`${c.voice.speaker}, ${c.voice.company}`}
+                      >
+                        {c.voice.avatarInitials}
+                      </span>
+                    ))}
+                    {chorusExtra > 0 && <span className="lead-chorus-avatar lead-chorus-avatar-more">+{chorusExtra}</span>}
+                  </div>
+                  <span className="lead-chorus-text">
+                    {chorus.length} voice{chorus.length === 1 ? '' : 's'} · {chorusSupports} converge{chorusRefutes > 0 ? `, ${chorusRefutes} dissent${chorusRefutes === 1 ? '' : 's'}` : ''}
+                  </span>
+                </>
+              )}
+            </div>
+            <ImpactChips signal={signal} />
+          </div>
+        </button>
+        {detail}
+      </div>
+    )
+  }
 
-      {isExpanded && (
-        <div className="story-card-drilldown">
-          <EvidenceDrilldown entityId={signal.thesisId} graph={graph} metrics={metrics} />
-          <div className="story-card-links">
-            <Link href={`/map?focus=${lastNodeId}`} className="story-card-link">Open in Map →</Link>
-            <Link href={`/threads/${lastNodeId}`} className="story-card-link">Open in Threads →</Link>
-          </div>
-        </div>
-      )}
+  return (
+    <div className={`story-card story-card-list${isExpanded ? ' expanded' : ''}`}>
+      <button type="button" className="story-list-row" onClick={onToggle} aria-expanded={isExpanded}>
+        <span className={`story-type-badge ${meta.className}`}>{meta.label}</span>
+        <span className="story-list-headline">{signal.headline}</span>
+        <ImpactChips signal={signal} />
+      </button>
+      {isExpanded && <div className="signal-sowhat story-list-sowhat"><strong>So what:</strong> {soWhat}</div>}
+      {detail}
     </div>
   )
 }

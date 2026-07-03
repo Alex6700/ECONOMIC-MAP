@@ -29,7 +29,11 @@ import { getSignalDates, resolveDateRange, filterSignalsByDateRange, rankSignals
 
 export default function PulsePage() {
   const { timeRangePreset, timeCursor, portfolioFocusOn } = useMapStore()
-  const [leadExpanded, setLeadExpanded] = useState(true)
+  // Collapsed by default: the compact header (headline, one real sentence,
+  // chorus avatars + impact chips) is the whole point of the redesign — the
+  // chart/full chorus/type signature are a click away, not the first thing
+  // you see.
+  const [leadExpanded, setLeadExpanded] = useState(false)
   const [viewAllThemes, setViewAllThemes] = useState(false)
 
   const graph = useMemo(() => buildGraph(), [])
