@@ -1,33 +1,68 @@
 'use client'
 
+// ─── Beliefs thesis card (V2_SPEC.md §3.2) ────────────────────────────────────
+//
+// Full rebuild, not an incremental patch. Structured as a gauge pair since the
+// core question is "conviction vs evidence, diverging or not": header (kept),
+// twin gauges (new, GaugePair.tsx), EvidenceTrend sparkline (existing, kept)
+// that expands the shared EvidenceDrilldown inline on click (no side drawer),
+// a new Falsifiers section with a live "trending against you" status check,
+// the existing Strongest Challenge block (kept as-is), and a new Flip toggle
+// that re-renders buildChorus() filtered to refuting voices.
+
+import { useMemo, useState } from 'react'
 import type { Thesis, Voice, Theme, Instrument, EngineGraph } from '@/lib/engine/types'
 import type { GraphMetrics } from '@/lib/engine/metrics'
 import type { NeighborInfo } from '@/lib/engine/graph'
 import { getNeighbors } from '@/lib/engine/graph'
+import { buildChorus } from '@/lib/engine/chorus'
 import { thesisEvidenceHistory } from '@/lib/data/history'
+import { falsifiers } from '@/lib/data/falsifiers'
+import { themes as allThemes } from '@/lib/data/seed'
 import EvidenceTrend from './EvidenceTrend'
+import GaugePair from './GaugePair'
+import EvidenceDrilldown from '@/components/shared/EvidenceDrilldown'
 
 interface Props {
   thesis: Thesis
   graph: EngineGraph
   metrics: GraphMetrics
-  onCardClick: (thesis: Thesis) => void
+  /** Ref callback so the page can scrollIntoView() this card from the onboarding banner's Edit action. */
+  innerRef?: (el: HTMLDivElement | null) => void
 }
 
-export default function ThesisCard({ thesis, graph, metrics, onCardClick }: Props) {
+// Falsifier live-status check (§3.2): does any theme connected to this thesis
+// currently show a negative consensusShift? If several do, the most negative
+// one is the sharpest "trending against you" signal, so that's what's named.
+function findWorstTrendingTheme(themeIds: string[]): Theme | null {
+  const negatives = themeIds
+    .map(id => allThemes.find(t => t.id === id))
+    .filter((t): t is Theme => !!t && t.consensusShift < 0)
+  if (negatives.length === 0) return null
+  return [...negatives].sort((a, b) => a.consensusShift - b.consensusShift)[0]
+}
+
+// Lowercases the claim's leading word so it reads naturally after "...it's
+// because", except when that word is an acronym (e.g. "AI", "US", "GPU") —
+// those stay capitalized rather than becoming an awkward "aI"/"uS".
+function lowerFirstChar(s: string): string {
+  if (s.length === 0) return s
+  const firstWord = s.match(/^[A-Za-z]+/)?.[0]
+  if (firstWord && firstWord.length > 1 && firstWord === firstWord.toUpperCase()) return s
+  return s.charAt(0).toLowerCase() + s.slice(1)
+}
+
+export default function ThesisCard({ thesis, graph, metrics, innerRef }: Props) {
+  const [evidenceExpanded, setEvidenceExpanded] = useState(false)
+  const [flipped, setFlipped] = useState(false)
+
   const convictionPct = Math.round(thesis.conviction * 100)
   const evidenceScore = metrics.evidenceScore.get(thesis.id) ?? 0
   const evidencePct = Math.round(evidenceScore * 100)
   const convColor = thesis.conviction >= 0.75 ? '#34d399' : thesis.conviction >= 0.55 ? '#fbbf24' : '#f87171'
   const evColor = evidencePct >= 60 ? '#34d399' : evidencePct >= 30 ? '#fbbf24' : '#f87171'
 
-  const gap = convictionPct - evidencePct
-
   const history = thesisEvidenceHistory[thesis.id] ?? []
-
-  // Get previous evidence to show QoQ delta
-  const prevEvidence = history.length >= 2 ? history[history.length - 2].value : evidenceScore
-  const evDeltaPct = Math.round((evidenceScore - prevEvidence) * 100)
 
   // Theme chips
   const neighbors = getNeighbors(graph, thesis.id)
@@ -46,6 +81,7 @@ export default function ThesisCard({ thesis, graph, metrics, onCardClick }: Prop
     .filter((e): e is Instrument => e?.type === 'holding' && (e as Instrument).inPortfolio)
 
   // Strongest challenge: bearish voice connected to any theme of this thesis
+  // (existing logic, unchanged — kept verbatim from the pre-rebuild card).
   let strongestChallenge: Voice | null = null
   let challengeScore = 0
   for (const tn of themeNeighbors) {
@@ -62,15 +98,25 @@ export default function ThesisCard({ thesis, graph, metrics, onCardClick }: Prop
     }
   }
 
-  const handleClick = (e: React.MouseEvent) => {
-    // Don't fire on challenge quote area
-    if ((e.target as Element).closest('.thesis-challenge-quote')) return
-    onCardClick(thesis)
-  }
+  // Falsifiers (§3.2, new) — authored bullets + live "trending against you" check.
+  const falsifierBullets = falsifiers[thesis.id] ?? []
+  const watchTheme = findWorstTrendingTheme(thesis.themeIds)
+
+  // Flip view (§3.2, new) — buildChorus() filtered to refutes, sorted by
+  // voice impact descending, with a dynamically-authored reframed headline.
+  const chorus = useMemo(() => buildChorus(thesis.id, graph), [thesis.id, graph])
+  const refuters = useMemo(
+    () => chorus.filter(c => c.stance === 'refutes').sort((a, b) => b.voice.impact - a.voice.impact),
+    [chorus],
+  )
+  const topRefuter = refuters[0]
+  const flipHeadline = topRefuter
+    ? `If this thesis is wrong, it's because ${lowerFirstChar(topRefuter.voice.claims[0] ?? topRefuter.voice.quote)}.`
+    : null
 
   return (
-    <div className="thesis-card" onClick={handleClick}>
-      {/* Header */}
+    <div className="thesis-card" ref={innerRef} id={`thesis-card-${thesis.id}`}>
+      {/* Header (kept) */}
       <div className="thesis-card-header">
         <div className="thesis-card-title">{thesis.title}</div>
         <div className="thesis-card-badges">
@@ -101,50 +147,47 @@ export default function ThesisCard({ thesis, graph, metrics, onCardClick }: Prop
         </div>
       </div>
 
-      {/* Conviction bar */}
-      <div className="thesis-bar-row">
-        <span className="thesis-bar-label">Conviction</span>
-        <div className="thesis-bar-track">
-          <div className="thesis-bar-fill" style={{ width: `${convictionPct}%`, background: convColor }} />
-        </div>
-        <span className="thesis-bar-value" style={{ color: convColor }}>{convictionPct}%</span>
-      </div>
+      {/* Twin gauges — the single most important visual in Beliefs */}
+      <GaugePair convictionPct={convictionPct} evidencePct={evidencePct} convColor={convColor} evColor={evColor} />
 
-      {/* Evidence bar */}
-      <div className="thesis-bar-row">
-        <span className="thesis-bar-label">Evidence</span>
-        <div className="thesis-bar-track">
-          <div className="thesis-bar-fill" style={{ width: `${evidencePct}%`, background: evColor }} />
-        </div>
-        <span className="thesis-bar-value" style={{ color: evColor }}>
-          {evidencePct}%
-          {evDeltaPct !== 0 && (
-            <span style={{ fontSize: 9, marginLeft: 3, color: evDeltaPct > 0 ? '#34d399' : '#f87171' }}>
-              ({evDeltaPct > 0 ? '+' : ''}{evDeltaPct})
-            </span>
-          )}
-        </span>
-      </div>
-
-      {/* Gap annotation */}
-      {Math.abs(gap) >= 25 && (
-        <div className={`thesis-gap-annotation ${gap > 0 ? 'amber' : 'green'}`}>
-          {gap > 0
-            ? `⚠ conviction ahead of evidence by ${gap}pts`
-            : `evidence ahead of your conviction by ${Math.abs(gap)}pts — size up?`
-          }
-        </div>
-      )}
-
-      {/* Evidence trend */}
+      {/* Evidence trend — click expands the shared EvidenceDrilldown inline */}
       {history.length >= 2 && (
-        <>
-          <div className="thesis-trend-label">Evidence trend (6Q)</div>
+        <button
+          type="button"
+          className="thesis-evidence-toggle"
+          onClick={() => setEvidenceExpanded(x => !x)}
+          aria-expanded={evidenceExpanded}
+        >
+          <span className="thesis-trend-label">Evidence trend (6Q) {evidenceExpanded ? '▾' : '▸'}</span>
           <EvidenceTrend history={history} width={220} height={48} color={evColor} />
-        </>
+        </button>
+      )}
+      {evidenceExpanded && (
+        <div className="thesis-evidence-drilldown">
+          <EvidenceDrilldown entityId={thesis.id} graph={graph} metrics={metrics} />
+        </div>
       )}
 
-      {/* Strongest challenge */}
+      {/* Falsifiers (new) */}
+      {falsifierBullets.length > 0 && (
+        <div className="thesis-falsifiers-block">
+          <div className="thesis-falsifiers-header">── FALSIFIERS — WHAT WOULD PROVE THIS WRONG ──</div>
+          <ul className="thesis-falsifiers-list">
+            {falsifierBullets.map((bullet, i) => (
+              <li key={i} className="thesis-falsifier-item">
+                <span className="thesis-falsifier-text">{bullet}</span>
+                {watchTheme && i === 0 && (
+                  <span className="thesis-falsifier-watch">
+                    watch: {watchTheme.label} is trending against you
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Strongest challenge (existing logic, kept) */}
       <div className="thesis-challenge-block">
         <div className="thesis-challenge-header">── STRONGEST CHALLENGE ──────────────────</div>
         {strongestChallenge ? (
@@ -176,6 +219,48 @@ export default function ThesisCard({ thesis, graph, metrics, onCardClick }: Prop
           <p className="thesis-challenge-empty">
             No credible challenge on record this quarter — be suspicious.
           </p>
+        )}
+      </div>
+
+      {/* Flip view (new) */}
+      <div className="thesis-flip-block">
+        <button
+          type="button"
+          className="thesis-flip-toggle"
+          onClick={() => setFlipped(f => !f)}
+          aria-expanded={flipped}
+        >
+          {flipped ? '↩ Back to the base case' : 'Flip — see the opposing case'}
+        </button>
+        {flipped && (
+          <div className="thesis-flip-panel">
+            {refuters.length === 0 ? (
+              <p className="thesis-flip-empty">No refuting voices on record for this thesis yet.</p>
+            ) : (
+              <>
+                <p className="thesis-flip-headline">{flipHeadline}</p>
+                <div className="thesis-flip-voices">
+                  {refuters.map(r => (
+                    <div key={r.voice.id} className="thesis-flip-voice">
+                      <span
+                        className="thesis-flip-avatar"
+                        style={{ background: r.voice.avatarColor + '28', color: r.voice.avatarColor }}
+                      >
+                        {r.voice.avatarInitials}
+                      </span>
+                      <div className="thesis-flip-voice-body">
+                        <div className="thesis-flip-voice-name-row">
+                          <span className="thesis-flip-voice-name">{r.voice.speaker}</span>
+                          <span className="thesis-flip-voice-co">{r.voice.company}</span>
+                        </div>
+                        <p className="thesis-flip-voice-quote">{r.voice.quote}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
         )}
       </div>
 

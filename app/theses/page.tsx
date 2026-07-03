@@ -1,34 +1,41 @@
 'use client'
 
-import { useMemo } from 'react'
+// ─── Beliefs (V2_SPEC.md §3) ───────────────────────────────────────────────────
+//
+// Replaces Theses' content on the same /theses route (§0 routing notes — only
+// the AppNav label changes to "Beliefs"). Onboarding banner (§3.1, first-load
+// only) above a 2-column grid of rebuilt thesis cards (§3.2). No side drawer
+// anywhere — EntityDrawer is intentionally not imported; every drill-down is
+// the shared inline EvidenceDrilldown, same mechanic as Pulse.
+
+import { useMemo, useRef } from 'react'
 import TopStrip from '@/components/TopStrip'
 import AppNav from '@/components/nav/AppNav'
 import ThesisBoard from '@/components/theses/ThesisBoard'
-import EntityDrawer from '@/components/shared/EntityDrawer'
+import BeliefsOnboarding from '@/components/theses/BeliefsOnboarding'
 import { useMapStore } from '@/lib/store'
-import { buildGraph, getNeighbors } from '@/lib/engine/graph'
+import { buildGraph } from '@/lib/engine/graph'
 import { computeMetrics } from '@/lib/engine/metrics'
-import { theses, thesisValidationSignals } from '@/lib/data/seed'
-import type { Thesis } from '@/lib/engine/types'
+import { theses, thesisValidationSignals, holdings } from '@/lib/data/seed'
 
-export default function ThesesPage() {
-  const { panelOpen, selectedEntity, selectedNeighbors, setPanelOpen, selectNode } = useMapStore()
+export default function BeliefsPage() {
+  const { beliefsOnboardingSeen, setBeliefsOnboardingSeen } = useMapStore()
 
   const graph = useMemo(() => buildGraph(), [])
   const metrics = useMemo(() => computeMetrics(graph, thesisValidationSignals), [graph])
 
-  const handleCardClick = (thesis: Thesis) => {
-    const entity = graph.nodes.get(thesis.id)
-    if (!entity) return
-    const neighbors = getNeighbors(graph, thesis.id)
-    selectNode(thesis.id, entity, neighbors)
-  }
+  // "Portfolio exists" — same signal EconomicMap/ThemeField use for portfolio
+  // focus: at least one holding flagged inPortfolio.
+  const portfolioExists = useMemo(() => holdings.some(h => h.inPortfolio), [])
+  const showOnboarding = portfolioExists && !beliefsOnboardingSeen
 
-  const handleDrawerNavigate = (nodeId: string) => {
-    const entity = graph.nodes.get(nodeId)
-    if (!entity) return
-    const neighbors = getNeighbors(graph, nodeId)
-    selectNode(nodeId, entity, neighbors)
+  const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  const registerCardRef = (id: string, el: HTMLDivElement | null) => {
+    if (el) cardRefs.current.set(id, el)
+    else cardRefs.current.delete(id)
+  }
+  const scrollToThesis = (id: string) => {
+    cardRefs.current.get(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
   return (
@@ -36,24 +43,21 @@ export default function ThesesPage() {
       <TopStrip />
       <AppNav />
       <div className="theses-body">
+        {showOnboarding && (
+          <BeliefsOnboarding
+            theses={theses}
+            metrics={metrics}
+            onEdit={scrollToThesis}
+            onClose={() => setBeliefsOnboardingSeen(true)}
+          />
+        )}
         <ThesisBoard
           theses={theses}
           graph={graph}
           metrics={metrics}
-          onCardClick={handleCardClick}
+          onCardRef={registerCardRef}
         />
       </div>
-
-      {panelOpen && selectedEntity && (
-        <EntityDrawer
-          entity={selectedEntity}
-          neighbors={selectedNeighbors}
-          graph={graph}
-          metrics={metrics}
-          onClose={() => { selectNode(null, null, []); setPanelOpen(false) }}
-          onNavigate={handleDrawerNavigate}
-        />
-      )}
     </div>
   )
 }

@@ -640,6 +640,117 @@ export const voices: Voice[] = [
     avatarInitials: 'ME',
     avatarColor: '#f472b6',
   },
+
+  // ── V2 Phase 2 seed extension (§3.2 Flip view) ────────────────────────────
+  // Beliefs' "Flip — see the opposing case" view needs >=1 refuting voice
+  // reachable via buildChorus() for every thesis. TH_AI (V_GRAMLICH via
+  // T_AIPOWER) and TH_ENERGY (V_POWELL via T_NUCLEAR) already have one from
+  // the Phase 0 seed extension. TH_GEO, TH_CHINA, and TH_COMMODITY had zero
+  // negative-sign voice→theme edges reachable through their themeIds before
+  // this addition — these three voices + edges (below, in the Edges section)
+  // close that gap so Flip is never an empty state.
+  {
+    id: 'V_LOVELY',
+    type: 'voice',
+    speaker: 'Mary Lovely',
+    role: 'Senior Fellow',
+    company: 'Peterson Institute for International Economics',
+    sourceType: 'conference',
+    ts: '2026-05-19',
+    fiscalYear: 2026,
+    fiscalQuarter: 1,
+    quote: 'Trade data show rerouting, not rupture. US imports from Vietnam, Mexico, and India have absorbed most of the decline in direct China sourcing — goods are still moving, just through more intermediaries. Calling this a structural decoupling overstates what is actually a costly but manageable reallocation of supply chains.',
+    claims: ['US-China trade decline is being offset by connector-country rerouting, not eliminated', 'The structural decoupling narrative overstates the durability and completeness of supply chain fragmentation'],
+    direction: 'bearish',
+    confidence: 0.78,
+    impact: 0.60,
+    avatarInitials: 'ML',
+    avatarColor: '#94a3b8',
+  },
+  {
+    id: 'V_XING',
+    type: 'voice',
+    speaker: 'Robin Xing',
+    role: 'Chief China Economist',
+    company: 'Morgan Stanley',
+    sourceType: 'conference',
+    ts: '2026-05-27',
+    fiscalYear: 2026,
+    fiscalQuarter: 1,
+    quote: 'Retail sales and consumer confidence surveys both troughed in the first quarter and have ticked up for two consecutive months as trade-in subsidies and property support measures start to bite. This is early and fragile, but it is the first sustained improvement we have seen in this cycle — the weakness is not a one-way structural slide.',
+    claims: ['Chinese consumer confidence and retail sales have shown two consecutive months of improvement', 'Policy stimulus (trade-in subsidies, property support) is producing early, measurable traction'],
+    direction: 'bullish',
+    confidence: 0.71,
+    impact: 0.55,
+    avatarInitials: 'RX',
+    avatarColor: '#f472b6',
+  },
+  {
+    id: 'V_GOWER',
+    type: 'voice',
+    speaker: 'Amy Gower',
+    role: 'Head of Base Metals Research',
+    company: 'Wood Mackenzie',
+    sourceType: 'conference',
+    ts: '2026-06-05',
+    fiscalYear: 2026,
+    fiscalQuarter: 2,
+    quote: 'Substitution and recycling are being underestimated in most copper deficit models. Aluminum is displacing copper in a growing share of grid and EV applications, and scrap recovery rates are rising faster than mine supply. The deficit is real but consensus estimates by 2030 likely overstate it by a wide margin.',
+    claims: ['Copper substitution (aluminum) and rising scrap recovery are underweighted in consensus deficit models', '2030 copper deficit forecasts likely overstate the structural shortfall'],
+    direction: 'bearish',
+    confidence: 0.68,
+    impact: 0.57,
+    avatarInitials: 'AG',
+    avatarColor: '#38bdf8',
+  },
+
+  // V_LOVELY (above) refutes T_USCHINA, which is graph-connected to TH_GEO
+  // via `thesis.themeIds` but has no corresponding TH_GEO->T_USCHINA edge in
+  // the Thesis→Theme join below (et06/et07 only connect T_TAIWAN/T_HORMUZ) —
+  // so it doesn't help TH_GEO's Flip view reach a refuting voice, even though
+  // it's valid depth for T_USCHINA's own theme-level chorus. V_SAND (below)
+  // targets T_HORMUZ instead, which IS graph-connected to TH_GEO (et07), so
+  // Flip on TH_GEO is not an empty state. Same reachability issue affects
+  // TH_AI (themeIds includes T_AIPOWER, which already has V_GRAMLICH REFUTES
+  // from Phase 0, but TH_AI's graph edges — et01-et03 — only reach C_AI /
+  // T_DATACENTER / T_SEMICONDUCTOR) — V_RASGON (below) targets
+  // T_SEMICONDUCTOR, which IS graph-connected to TH_AI (et03).
+  {
+    id: 'V_SAND',
+    type: 'voice',
+    speaker: 'Peter Sand',
+    role: 'Chief Shipping Analyst',
+    company: 'Xeneta',
+    sourceType: 'conference',
+    ts: '2026-05-24',
+    fiscalYear: 2026,
+    fiscalQuarter: 1,
+    quote: 'Naval escort operations have already cut transit risk enough that a meaningful share of container volume is testing the Suez route again. If insurers keep repricing that corridor lower, the "permanent" Cape rerouting could prove more cyclical than structural within 12 to 18 months.',
+    claims: ['A meaningful share of container volume is already testing a return to the Suez route as naval escorts reduce risk', 'The Red Sea rerouting could reverse within 12-18 months if insurance repricing continues, challenging its "permanent" framing'],
+    direction: 'bearish',
+    confidence: 0.69,
+    impact: 0.58,
+    avatarInitials: 'PS',
+    avatarColor: '#facc15',
+  },
+  {
+    id: 'V_RASGON',
+    type: 'voice',
+    speaker: 'Stacy Rasgon',
+    role: 'Senior Analyst',
+    company: 'Bernstein',
+    sourceType: 'conference',
+    ts: '2026-05-30',
+    fiscalYear: 2026,
+    fiscalQuarter: 1,
+    quote: 'Every semiconductor upcycle in this industry\'s history has overshot and corrected hard once the initial capacity land-grab is built out. The AI buildout does not repeal that cycle. The first quarter of decelerating hyperscaler capex growth — not an outright cut, just deceleration — should be read as the top, not a pause.',
+    claims: ['Semiconductor upcycles historically overshoot and correct sharply once initial capacity is built', 'Hyperscaler capex growth deceleration (not just a cut) would mark the top of the current AI cycle'],
+    direction: 'bearish',
+    confidence: 0.70,
+    impact: 0.60,
+    avatarInitials: 'SR',
+    avatarColor: '#fb7185',
+  },
 ]
 
 // ─── Edges ────────────────────────────────────────────────────────────────────
@@ -726,6 +837,14 @@ export const edges: GraphEdge[] = [
   { id: 'e63', source: 'V_GUNDLACH',     target: 'T_RATES',        kind: 'SUPPORTS', axis: 'macro',      strength: 0.80, confident: true, sign: 'positive', mechanismText: "DoubleLine's Jeffrey Gundlach confirms structural fiscal deficits are repricing term premium higher independent of Fed policy — direct evidence for the higher-for-longer thesis." },
   { id: 'e64', source: 'V_ELERIAN',      target: 'T_RATES',        kind: 'RELATES_TO', axis: 'macro',     strength: 0.68, confident: true, sign: 'neutral',  mechanismText: 'Allianz\'s Mohamed El-Erian qualifies the higher-for-longer thesis: AI productivity gains are genuinely disinflationary medium-term even as fiscal dominance pressures term premium near-term.' },
   { id: 'e65', source: 'V_POWELL',       target: 'T_NUCLEAR',      kind: 'REFUTES',  axis: 'macro',      strength: 0.70, confident: true, sign: 'negative', mechanismText: "Powell's higher-for-longer signal raises the discount rate applied to nuclear's multi-decade capital outlays, directly challenging the Nuclear Renaissance / energy transition timeline even as demand-side evidence stays bullish." },
+
+  // ── V2 Phase 2 seed extension (§3.2 Flip view): give TH_GEO, TH_CHINA, ────
+  // TH_COMMODITY a reachable refuting voice (see voices section for context) ─
+  { id: 'e66', source: 'V_LOVELY',       target: 'T_USCHINA',      kind: 'REFUTES',  axis: 'geographic', strength: 0.62, confident: false, sign: 'negative', mechanismText: "Peterson Institute trade data shows rerouting through connector countries, not a clean structural decoupling — challenges the durability of the US-China tech decoupling narrative underpinning the geopolitical fragmentation thesis." },
+  { id: 'e67', source: 'V_XING',         target: 'T_CHINACONSUMER',kind: 'REFUTES',  axis: 'geographic', strength: 0.60, confident: false, sign: 'negative', mechanismText: "Morgan Stanley's Robin Xing points to two consecutive months of consumer confidence and retail-sales improvement — direct evidence against the 'structural, not cyclical' framing of China consumer weakness." },
+  { id: 'e68', source: 'V_GOWER',        target: 'T_COPPER',       kind: 'REFUTES',  axis: 'valuechain', strength: 0.58, confident: false, sign: 'negative', mechanismText: "Wood Mackenzie's Amy Gower argues substitution and recycling are underweighted in deficit models — directly challenges the 'physical commodity scarcity is underpriced' thesis's core copper evidence." },
+  { id: 'e69', source: 'V_SAND',         target: 'T_HORMUZ',       kind: 'REFUTES',  axis: 'geographic', strength: 0.56, confident: false, sign: 'negative', mechanismText: "Xeneta's Peter Sand argues naval escorts are already drawing container volume back to the Suez corridor — challenges the 'permanent rerouting' evidence in TH_GEO's Hormuz chain, and is graph-reachable from TH_GEO via the et07 TH_GEO->T_HORMUZ edge." },
+  { id: 'e70', source: 'V_RASGON',       target: 'T_SEMICONDUCTOR',kind: 'REFUTES',  axis: 'valuechain', strength: 0.55, confident: false, sign: 'negative', mechanismText: "Bernstein's Stacy Rasgon argues semiconductor upcycles historically overshoot and correct sharply — challenges the 'AI capex is in early innings, not a bubble' thesis, and is graph-reachable from TH_AI via the et03 TH_AI->T_SEMICONDUCTOR edge." },
 
   // ── Thesis → Theme (ThesisTheme join — which themes validate each thesis) ─
   { id: 'et01', source: 'TH_AI',        target: 'C_AI',           kind: 'SUPPORTS', axis: 'semantic', strength: 0.90, confident: true,  sign: 'positive', mechanismText: 'AI capex thesis is directly validated by the AI & Tech Capex theme cluster — consensus_shift +8 this quarter.' },

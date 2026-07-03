@@ -76,6 +76,13 @@ interface MapStore {
   // additionally engage the timeCursor scrubber.
   timeRangePreset: TimeRangePreset
   setTimeRangePreset: (p: TimeRangePreset) => void
+
+  // V2 Beliefs (§3.1) — onboarding banner shown once per session, above the
+  // thesis board, when a portfolio exists. No backend persistence — this
+  // just prevents the banner reappearing after the user dismisses it within
+  // the current in-memory session (resets on full page reload).
+  beliefsOnboardingSeen: boolean
+  setBeliefsOnboardingSeen: (v: boolean) => void
 }
 
 export const useMapStore = create<MapStore>((set) => ({
@@ -128,4 +135,7 @@ export const useMapStore = create<MapStore>((set) => ({
   setTimeCursor: (c) => set({ timeCursor: c }),
   timeRangePreset: 'today',
   setTimeRangePreset: (p) => set({ timeRangePreset: p }),
+
+  beliefsOnboardingSeen: false,
+  setBeliefsOnboardingSeen: (v) => set({ beliefsOnboardingSeen: v }),
 }))

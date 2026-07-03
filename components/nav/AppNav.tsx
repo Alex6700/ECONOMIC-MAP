@@ -8,7 +8,7 @@ export default function AppNav() {
 
   const tabs = [
     { href: '/briefing', label: 'Pulse' },
-    { href: '/theses',   label: 'Theses'   },
+    { href: '/theses',   label: 'Beliefs'  },
     { href: '/map',      label: 'Map'       },
   ]
 

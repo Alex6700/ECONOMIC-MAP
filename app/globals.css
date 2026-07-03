@@ -1633,13 +1633,11 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
   flex-shrink: 0;
 }
 
-.thesis-bar-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 5px;
-}
-.thesis-bar-label {
+/* ── Beliefs: twin conviction/evidence gauges (V2_SPEC.md §3.2) ─────────────── */
+.gauge-pair { margin: 2px 0 4px; }
+.gauge-row { display: flex; align-items: center; gap: 8px; }
+.gauge-row + .gauge-row { margin-top: 3px; }
+.gauge-label {
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -1648,19 +1646,20 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
   flex-shrink: 0;
   text-transform: uppercase;
 }
-.thesis-bar-track {
+.gauge-track {
   flex: 1;
-  height: 4px;
+  height: 6px;
   background: rgba(255,255,255,0.07);
-  border-radius: 2px;
+  border-radius: 3px;
   overflow: hidden;
+  position: relative;
 }
-.thesis-bar-fill {
+.gauge-fill {
   height: 100%;
-  border-radius: 2px;
+  border-radius: 3px;
   transition: width 0.4s;
 }
-.thesis-bar-value {
+.gauge-value {
   font-size: 11px;
   font-weight: 700;
   width: 44px;
@@ -1669,18 +1668,51 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
   font-variant-numeric: tabular-nums;
 }
 
-.thesis-gap-annotation {
+/* Connecting bracket between the two gauge rows — only rendered when
+   |conviction - evidence| >= 25pts. Left/right spacers match .gauge-label
+   and .gauge-value widths exactly so the elbow-connector polyline's x=0/100
+   line up with the tracks above and below it pixel-for-pixel. */
+.gauge-bracket-row {
   display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  padding: 5px 8px;
-  border-radius: 5px;
-  margin: 8px 0;
-  line-height: 1.4;
+  align-items: stretch;
+  gap: 8px;
+  height: 18px;
+  margin: 1px 0;
 }
-.thesis-gap-annotation.amber { color: #fbbf24; background: #fbbf2410; border: 1px solid #fbbf2430; }
-.thesis-gap-annotation.green { color: #34d399; background: #34d39910; border: 1px solid #34d39930; }
+.gauge-bracket-spacer-left { width: 68px; flex-shrink: 0; }
+.gauge-bracket-spacer-right { width: 44px; flex-shrink: 0; }
+.gauge-bracket-track { flex: 1; position: relative; }
+.gauge-bracket-svg { width: 100%; height: 100%; display: block; }
+.gauge-bracket-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #0b0b1e;
+  padding: 0 5px;
+  border-radius: 3px;
+}
+
+.thesis-evidence-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin-top: 10px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.thesis-evidence-toggle:hover .thesis-trend-label { color: var(--text-secondary); }
+.thesis-evidence-drilldown { margin-top: 8px; }
 
 .thesis-trend-label {
   font-size: 9px;
@@ -1688,8 +1720,6 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-muted);
-  margin-bottom: 4px;
-  margin-top: 10px;
 }
 
 .thesis-challenge-block {
@@ -1731,6 +1761,166 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
   color: var(--text-muted);
   line-height: 1.5;
 }
+
+/* ── Beliefs: Falsifiers (V2_SPEC.md §3.2, new) ─────────────────────────────── */
+.thesis-falsifiers-block {
+  margin-top: 12px;
+  padding: 10px;
+  background: rgba(96,165,250,0.05);
+  border: 1px solid rgba(96,165,250,0.15);
+  border-radius: 6px;
+}
+.thesis-falsifiers-header {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #60a5fa;
+  margin-bottom: 8px;
+}
+.thesis-falsifiers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.thesis-falsifier-item {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  padding-left: 12px;
+  position: relative;
+}
+.thesis-falsifier-item::before {
+  content: '—';
+  position: absolute;
+  left: 0;
+  color: #60a5fa;
+  opacity: 0.6;
+}
+.thesis-falsifier-text { display: block; }
+.thesis-falsifier-watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f87171;
+  background: rgba(248,113,113,0.07);
+  border: 1px solid rgba(248,113,113,0.2);
+  border-radius: 100px;
+  padding: 2px 8px;
+}
+
+/* ── Beliefs: Flip view (V2_SPEC.md §3.2, new) ──────────────────────────────── */
+.thesis-flip-block { margin-top: 12px; }
+.thesis-flip-toggle {
+  width: 100%;
+  text-align: left;
+  background: rgba(167,139,250,0.06);
+  border: 1px solid rgba(167,139,250,0.25);
+  color: #a78bfa;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.thesis-flip-toggle:hover { background: rgba(167,139,250,0.12); }
+.thesis-flip-panel {
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid rgba(167,139,250,0.2);
+  border-radius: 6px;
+  background: rgba(167,139,250,0.04);
+}
+.thesis-flip-empty { font-size: 11px; color: var(--text-muted); font-style: italic; margin: 0; }
+.thesis-flip-headline {
+  font-size: 12px;
+  color: var(--text-primary);
+  font-weight: 600;
+  line-height: 1.5;
+  margin: 0 0 10px;
+}
+.thesis-flip-voices { display: flex; flex-direction: column; gap: 9px; }
+.thesis-flip-voice { display: flex; gap: 8px; }
+.thesis-flip-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.thesis-flip-voice-body { flex: 1; min-width: 0; }
+.thesis-flip-voice-name-row { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.thesis-flip-voice-name { font-size: 11px; font-weight: 700; color: var(--text-primary); }
+.thesis-flip-voice-co { font-size: 10px; color: var(--text-muted); }
+.thesis-flip-voice-quote {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin: 2px 0 0;
+}
+
+/* ── Beliefs: onboarding banner (V2_SPEC.md §3.1, new) ──────────────────────── */
+.beliefs-onboarding {
+  max-width: 1100px;
+  margin: 0 auto 16px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: rgba(96,165,250,0.06);
+  border: 1px solid rgba(96,165,250,0.2);
+}
+.beliefs-onboarding-text {
+  font-size: 13px;
+  color: var(--text-primary);
+  font-weight: 600;
+  margin-bottom: 10px;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.beliefs-onboarding-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.beliefs-onboarding-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #0b0b1e;
+  border: 1px solid #1e1e35;
+}
+.beliefs-onboarding-chip-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: normal;
+  overflow-wrap: break-word;
+  max-width: 240px;
+}
+.beliefs-onboarding-chip-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.beliefs-onboarding-chip-actions button {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 100px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.beliefs-onboarding-chip-actions button:hover { color: var(--text-primary); border-color: #2a2a4a; }
+.beliefs-onboarding-chip-actions button.primary { color: #34d399; border-color: rgba(52,211,153,0.4); }
 
 .thesis-themes-row {
   display: flex;

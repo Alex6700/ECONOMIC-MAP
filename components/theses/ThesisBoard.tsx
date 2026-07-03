@@ -8,10 +8,11 @@ interface Props {
   theses: Thesis[]
   graph: EngineGraph
   metrics: GraphMetrics
-  onCardClick: (thesis: Thesis) => void
+  /** Registers each card's root element so the page can scrollIntoView() it (onboarding banner's Edit action, §3.1). */
+  onCardRef?: (thesisId: string, el: HTMLDivElement | null) => void
 }
 
-export default function ThesisBoard({ theses, graph, metrics, onCardClick }: Props) {
+export default function ThesisBoard({ theses, graph, metrics, onCardRef }: Props) {
   return (
     <div className="theses-grid">
       {theses.map(th => (
@@ -20,7 +21,7 @@ export default function ThesisBoard({ theses, graph, metrics, onCardClick }: Pro
           thesis={th}
           graph={graph}
           metrics={metrics}
-          onCardClick={onCardClick}
+          innerRef={onCardRef ? (el) => onCardRef(th.id, el) : undefined}
         />
       ))}
     </div>
