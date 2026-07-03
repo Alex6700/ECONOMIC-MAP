@@ -2072,3 +2072,146 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
   min-height: 0;
 }
 
+/* ── EvidenceDrilldown (V2 Foundation §1.1) ─────────────────────────────────
+   Inline accordion drill-down shared by Pulse/Beliefs/Threads — never a side
+   panel. Mirrors the sowhat-panel/chain-rail visual register (dark surface,
+   soft borders, uppercase micro-labels) so it feels consistent whichever
+   instrument mounts it. */
+.evidence-drilldown {
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 16px;
+  animation: slideIn 0.18s ease-out;
+}
+.ed-empty { font-size: 12px; color: var(--text-muted); font-style: italic; }
+
+.ed-chart-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.ed-synthesis {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  border-left: 3px solid var(--border);
+  padding-left: 12px;
+  margin-bottom: 16px;
+}
+
+.ed-chorus-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+.ed-chorus-dot { opacity: 0.5; }
+.ed-chorus-converge { color: var(--accent-green); }
+.ed-chorus-dissent { color: #f87171; }
+.ed-chorus-companies { color: var(--text-muted); text-transform: none; font-weight: 500; letter-spacing: normal; }
+
+.ed-chorus-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 320px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.ed-chorus-list::-webkit-scrollbar { width: 6px; }
+.ed-chorus-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+.ed-voice-row {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ed-voice-row-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  transition: background 0.15s;
+}
+.ed-voice-row-head:hover { background: rgba(255,255,255,0.04); }
+.ed-voice-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.ed-voice-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ed-voice-name-row { display: flex; align-items: baseline; gap: 6px; }
+.ed-voice-name { font-size: 12px; font-weight: 700; color: var(--text-primary); white-space: nowrap; }
+.ed-voice-co { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-voice-claim {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.4;
+}
+.ed-voice-stance {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.ed-voice-expanded {
+  padding: 2px 8px 12px 48px;
+}
+.ed-voice-quote {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text-primary);
+  border-left: 3px solid var(--border);
+  padding-left: 10px;
+  font-style: italic;
+}
+.ed-voice-meta {
+  margin-top: 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: capitalize;
+}
+
+.ed-show-more {
+  margin-top: 8px;
+  background: transparent;
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  padding: 5px 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+.ed-show-more:hover { color: var(--text-primary); border-color: var(--border); }
+

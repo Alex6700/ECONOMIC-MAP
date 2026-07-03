@@ -5,6 +5,9 @@ import type { GraphMetrics } from './engine/metrics'
 
 export type FilterLens = 'all' | 'valuechain' | 'semantic' | 'geographic' | 'sector' | 'macro'
 
+// V2 Foundation (§1.4) — shared time cursor, additive only.
+export type TimeRangePreset = 'today' | 'week' | 'month' | 'quarter' | '6m'
+
 interface MapStore {
   // graph state
   renderGraph: RenderGraph | null
@@ -62,6 +65,17 @@ interface MapStore {
   // briefing day selection
   selectedDay: string
   setSelectedDay: (d: string) => void
+
+  // V2 Foundation (§1.4) — shared time cursor, scrubs history.ts series
+  // (themeConsensusHistory / thesisEvidenceHistory) clipped to points <= cursor.
+  // null = latest/current (no clipping).
+  timeCursor: { fy: number; fq: number } | null
+  setTimeCursor: (c: { fy: number; fq: number } | null) => void
+  // coarse selector for Pulse's top bar — 'today'/'week'/'month' filter
+  // thesisValidationSignals by date (existing `date` field); 'quarter'/'6m'
+  // additionally engage the timeCursor scrubber.
+  timeRangePreset: TimeRangePreset
+  setTimeRangePreset: (p: TimeRangePreset) => void
 }
 
 export const useMapStore = create<MapStore>((set) => ({
@@ -109,4 +123,9 @@ export const useMapStore = create<MapStore>((set) => ({
 
   selectedDay: '2026-06-30',
   setSelectedDay: (d) => set({ selectedDay: d }),
+
+  timeCursor: null,
+  setTimeCursor: (c) => set({ timeCursor: c }),
+  timeRangePreset: 'today',
+  setTimeRangePreset: (p) => set({ timeRangePreset: p }),
 }))
