@@ -7,7 +7,7 @@ export default function AppNav() {
   const pathname = usePathname()
 
   const tabs = [
-    { href: '/briefing', label: 'Briefing' },
+    { href: '/briefing', label: 'Pulse' },
     { href: '/theses',   label: 'Theses'   },
     { href: '/map',      label: 'Map'       },
   ]

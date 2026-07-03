@@ -2,6 +2,7 @@ import type { ThesisValidationSignal, EngineGraph, Instrument } from './types'
 import type { GraphMetrics } from './metrics'
 import type { QuarterPoint } from '@/lib/data/history'
 import { thesisEvidenceHistory } from '@/lib/data/history'
+import { buildChorus } from './chorus'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -164,4 +165,124 @@ export function getEvidenceRange(thesisId: string): { prev: number; current: num
   const last = history[history.length - 1]
   const prev = history[history.length - 2]
   return { prev: prev.value, current: last.value }
+}
+
+// ─── Pulse top control bar: resolveDateRange (V2_SPEC.md §2.2) ───────────────
+//
+// Coarse date-range selector for Pulse's preset buttons. Widens the window
+// backward from the most recent available signal date by a fixed number of
+// days per preset, then CLAMPS the start to the earliest date the seed
+// actually has — this is the "do not overclaim" rule: if the seed only spans
+// 3 days, Week/Month/Quarter/6M all resolve to the same "all available
+// signals" range rather than any of them rendering an empty state. Local type
+// union (not imported from lib/store) — lib/engine stays independent of the
+// zustand store layer; the literal type is structurally identical to
+// store.ts's `TimeRangePreset`.
+
+export type DateRangePreset = 'today' | 'week' | 'month' | 'quarter' | '6m'
+
+export interface DateRange {
+  start: string
+  end: string
+}
+
+const PRESET_DAYS_BACK: Record<DateRangePreset, number> = {
+  today: 0,
+  week: 7,
+  month: 30,
+  quarter: 90,
+  '6m': 182,
+}
+
+export function resolveDateRange(preset: DateRangePreset, availableDates: string[]): DateRange {
+  if (availableDates.length === 0) {
+    const today = new Date().toISOString().slice(0, 10)
+    return { start: today, end: today }
+  }
+
+  const sorted = [...availableDates].sort()
+  const earliest = sorted[0]
+  const latest = sorted[sorted.length - 1]
+
+  const end = latest
+  const endDate = new Date(`${latest}T00:00:00Z`)
+  endDate.setUTCDate(endDate.getUTCDate() - PRESET_DAYS_BACK[preset])
+  let start = endDate.toISOString().slice(0, 10)
+
+  // Clamp: never claim a range wider than the data actually supports.
+  if (start < earliest) start = earliest
+
+  return { start, end }
+}
+
+export function filterSignalsByDateRange(
+  signals: ThesisValidationSignal[],
+  range: DateRange,
+): ThesisValidationSignal[] {
+  return signals.filter(s => s.date >= range.start && s.date <= range.end)
+}
+
+export function getRankedSignalsForRange(
+  range: DateRange,
+  allSignals: ThesisValidationSignal[],
+  graph: EngineGraph,
+  metrics: GraphMetrics,
+): RankedSignal[] {
+  return rankSignals(filterSignalsByDateRange(allSignals, range), graph, metrics)
+}
+
+// ─── Ranked delta rail: classifyStoryType (V2_SPEC.md §2.4) ──────────────────
+//
+// Every ranked signal gets exactly one visual signature. Checks run in the
+// order documented below — first match wins — matching the spec's pseudocode
+// ordering verbatim:
+//   macro:          chain[0] is a voice whose company is a central bank / gov body
+//   chorus:         >=3 voices connected to the lead theme (via chorus.ts)
+//   divergence:     chorus.ts finds both supports and refutes stances on that theme
+//   far_connection: score.farConnection === true (existing)
+//   portfolio:      default fallback — signal directly touches >=1 held instrument
+
+export type StoryType = 'macro' | 'chorus' | 'divergence' | 'far_connection' | 'portfolio'
+
+// Not exhaustive — covers the central-bank/gov voices present in this dataset
+// (Fed Chair Powell) plus common real-world names, so the classifier keeps
+// working if more macro voices are added to seed.ts later.
+const CENTRAL_BANK_GOV_PATTERN =
+  /federal reserve|central bank|treasury|ministry of finance|european central bank|bank of england|bank of japan|white house/i
+
+function isCentralBankOrGov(company: string): boolean {
+  return CENTRAL_BANK_GOV_PATTERN.test(company)
+}
+
+// The "lead theme" for a signal is the first theme-type step in its causal
+// chain — the theme the chain's evidence is anchored to before it fans out
+// into holdings.
+function leadThemeId(signal: ThesisValidationSignal): string | null {
+  const step = signal.chain.find(c => c.type === 'theme')
+  return step ? step.node : null
+}
+
+export function classifyStoryType(
+  signal: ThesisValidationSignal,
+  score: SignalScore,
+  graph: EngineGraph,
+): StoryType {
+  const firstStep = signal.chain[0]
+  if (firstStep?.type === 'voice') {
+    const entity = graph.nodes.get(firstStep.node)
+    if (entity?.type === 'voice' && isCentralBankOrGov(entity.company)) return 'macro'
+  }
+
+  const themeId = leadThemeId(signal)
+  if (themeId) {
+    const chorus = buildChorus(themeId, graph)
+    if (chorus.length >= 3) return 'chorus'
+    const hasSupports = chorus.some(c => c.stance === 'supports')
+    const hasRefutes = chorus.some(c => c.stance === 'refutes')
+    if (hasSupports && hasRefutes) return 'divergence'
+  }
+
+  if (score.farConnection) return 'far_connection'
+
+  return 'portfolio'
 }

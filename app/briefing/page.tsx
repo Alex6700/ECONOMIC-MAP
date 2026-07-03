@@ -1,87 +1,69 @@
 'use client'
 
+// ─── Pulse (V2_SPEC.md §2) ─────────────────────────────────────────────────────
+//
+// Replaces Briefing's content on the same /briefing route (§0 routing notes —
+// only the AppNav label changes to "Pulse"). Top control bar → theme field
+// (main column) → ranked delta rail (right column). No side drawer anywhere:
+// every drill-down is the shared inline EvidenceDrilldown.
+
 import { useMemo } from 'react'
 import TopStrip from '@/components/TopStrip'
 import AppNav from '@/components/nav/AppNav'
-import DayNav from '@/components/briefing/DayNav'
-import SignalFeed from '@/components/briefing/SignalFeed'
-import ImpactSummary from '@/components/briefing/ImpactSummary'
-import EntityDrawer from '@/components/shared/EntityDrawer'
+import TopControlBar from '@/components/pulse/TopControlBar'
+import ThemeField from '@/components/pulse/ThemeField'
+import DeltaRail from '@/components/pulse/DeltaRail'
 import { useMapStore } from '@/lib/store'
-import { buildGraph, getNeighbors } from '@/lib/engine/graph'
+import { buildGraph } from '@/lib/engine/graph'
 import { computeMetrics } from '@/lib/engine/metrics'
 import { thesisValidationSignals } from '@/lib/data/seed'
-import { getRankedSignalsForDay, getSignalDates } from '@/lib/engine/ranking'
+import { getSignalDates, resolveDateRange, filterSignalsByDateRange, rankSignals } from '@/lib/engine/ranking'
 
-export default function BriefingPage() {
-  const { selectedDay, setSelectedDay, panelOpen, selectedEntity, selectedNeighbors, setPanelOpen, selectNode } = useMapStore()
+export default function PulsePage() {
+  const { timeRangePreset, timeCursor, portfolioFocusOn } = useMapStore()
 
   const graph = useMemo(() => buildGraph(), [])
   const metrics = useMemo(() => computeMetrics(graph, thesisValidationSignals), [graph])
   const dates = useMemo(() => getSignalDates(thesisValidationSignals), [])
 
-  const rankedSignals = useMemo(
-    () => getRankedSignalsForDay(selectedDay, thesisValidationSignals, graph, metrics),
-    [selectedDay, graph, metrics],
+  // resolveDateRange clamps gracefully: with only a 3-day signal spread in the
+  // seed, Week/Month/Quarter/6M all collapse to "every available signal"
+  // rather than overclaiming a range the data can't back up (§2.2).
+  const dateRange = useMemo(() => resolveDateRange(timeRangePreset, dates), [timeRangePreset, dates])
+
+  const signalsInRange = useMemo(
+    () => filterSignalsByDateRange(thesisValidationSignals, dateRange),
+    [dateRange],
   )
 
-  const signalCountForDay = (d: string) =>
-    thesisValidationSignals.filter(s => s.date === d).length
-
-  const handleChipClick = (nodeId: string) => {
-    const entity = graph.nodes.get(nodeId)
-    if (!entity) return
-    const neighbors = getNeighbors(graph, nodeId)
-    selectNode(nodeId, entity, neighbors)
-  }
-
-  const handleDrawerNavigate = (nodeId: string) => {
-    const entity = graph.nodes.get(nodeId)
-    if (!entity) return
-    const neighbors = getNeighbors(graph, nodeId)
-    selectNode(nodeId, entity, neighbors)
-  }
+  const rankedSignals = useMemo(
+    () => rankSignals(signalsInRange, graph, metrics),
+    [signalsInRange, graph, metrics],
+  )
 
   return (
     <div className="app-shell">
       <TopStrip />
       <AppNav />
       <div className="briefing-body">
+        <TopControlBar />
         <div className="briefing-layout">
           <div className="briefing-feed-col">
             <div className="briefing-feed-inner">
-              <DayNav
-                dates={dates}
-                selectedDay={selectedDay}
-                onSelectDay={setSelectedDay}
-                signalCountForDay={signalCountForDay}
-              />
-              <SignalFeed
-                rankedSignals={rankedSignals}
+              <ThemeField
                 graph={graph}
                 metrics={metrics}
-                onChipClick={handleChipClick}
+                signalsInRange={signalsInRange}
+                timeCursor={timeCursor}
+                portfolioFocusOn={portfolioFocusOn}
               />
             </div>
           </div>
-          <ImpactSummary
-            rankedSignals={rankedSignals}
-            graph={graph}
-            metrics={metrics}
-          />
+          <div className="impact-summary-rail">
+            <DeltaRail rankedSignals={rankedSignals} graph={graph} metrics={metrics} />
+          </div>
         </div>
       </div>
-
-      {panelOpen && selectedEntity && (
-        <EntityDrawer
-          entity={selectedEntity}
-          neighbors={selectedNeighbors}
-          graph={graph}
-          metrics={metrics}
-          onClose={() => { selectNode(null, null, []); setPanelOpen(false) }}
-          onNavigate={handleDrawerNavigate}
-        />
-      )}
     </div>
   )
 }

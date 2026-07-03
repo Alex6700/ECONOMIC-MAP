@@ -1,0 +1,283 @@
+'use client'
+
+// ─── Pulse ranked delta rail — typed story card (V2_SPEC.md §2.4) ─────────────
+//
+// One card per ranked signal, with a visual signature that differs by
+// `StoryType` — this is the fix for "everything looks the same." Clicking the
+// header expands the shared EvidenceDrilldown inline (never a drawer). Every
+// card ends with an "IMPACT ON YOU" footer regardless of type.
+
+import { useMemo } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import type { EngineGraph, Instrument, ThesisValidationSignal } from '@/lib/engine/types'
+import type { GraphMetrics } from '@/lib/engine/metrics'
+import type { RankedSignal, StoryType } from '@/lib/engine/ranking'
+import { getEvidenceRange } from '@/lib/engine/ranking'
+import { buildChorus } from '@/lib/engine/chorus'
+import { themeConsensusHistory } from '@/lib/data/history'
+import ChainRail from '@/components/briefing/ChainRail'
+import EvidenceBar from '@/components/shared/EvidenceBar'
+import EvidenceDrilldown from '@/components/shared/EvidenceDrilldown'
+
+interface Props {
+  ranked: RankedSignal
+  storyType: StoryType
+  graph: EngineGraph
+  metrics: GraphMetrics
+  isExpanded: boolean
+  onToggle: () => void
+}
+
+const STORY_TYPE_META: Record<StoryType, { label: string; className: string }> = {
+  macro:          { label: 'Macro',          className: 'story-badge-macro' },
+  chorus:         { label: 'Chorus',         className: 'story-badge-chorus' },
+  divergence:     { label: 'Divergence',     className: 'story-badge-divergence' },
+  far_connection: { label: 'Far Connection', className: 'story-badge-far' },
+  portfolio:      { label: 'Portfolio',      className: 'story-badge-portfolio' },
+}
+
+function leadThemeId(signal: ThesisValidationSignal): string | null {
+  const step = signal.chain.find(c => c.type === 'theme')
+  return step ? step.node : null
+}
+
+function lastChainNodeId(signal: ThesisValidationSignal): string {
+  return signal.chain[signal.chain.length - 1].node
+}
+
+// No `.slice(...) + '…'` here — affectedHoldings is capped to a small count
+// by construction in seed.ts (never more than 4), so this is a list-length
+// cap, not a text truncation; the sentence itself is never cut.
+function buildSoWhat(signal: ThesisValidationSignal, graph: EngineGraph): string {
+  const { prev, current } = getEvidenceRange(signal.thesisId)
+  const prevPct = Math.round(prev * 100)
+  const curPct = Math.round(current * 100)
+  const delta = curPct - prevPct
+  const deltaStr = delta >= 0 ? `+${delta}pts` : `${delta}pts`
+
+  const holdingParts = signal.affectedHoldings.map(ah => {
+    const dir = ah.direction === 'up' ? '↑' : ah.direction === 'down' ? '↓' : '→'
+    return `${ah.ticker} ${dir}`
+  }).join('  ')
+
+  const statusVerb = signal.status === 'validated' ? 'Validates' : signal.status === 'challenged' ? 'Challenges' : 'Touches'
+
+  const thesisEntity = graph.nodes.get(signal.thesisId)
+  const thesisLabel = thesisEntity?.type === 'thesis' ? thesisEntity.title : signal.thesisId.replace('TH_', '').toLowerCase()
+
+  return `${statusVerb} your ${thesisLabel} thesis — evidence ${prevPct}% → ${curPct}% (${deltaStr}). ${holdingParts}`
+}
+
+// ─── Per-type visual signatures ───────────────────────────────────────────────
+
+function MacroSignature({ signal, graph }: { signal: ThesisValidationSignal; graph: EngineGraph }) {
+  const themeId = leadThemeId(signal)
+  const history = themeId ? themeConsensusHistory[themeId] : undefined
+  const themeEntity = themeId ? graph.nodes.get(themeId) : undefined
+  const themeLabel = themeEntity?.type === 'theme' ? themeEntity.label : themeId ?? 'Macro'
+
+  const sectors = [...new Set(
+    signal.affectedHoldings
+      .map(ah => graph.nodes.get(ah.id))
+      .filter((e): e is Instrument => e?.type === 'holding')
+      .map(e => e.sector),
+  )]
+
+  if (!history || history.length < 2) {
+    return (
+      <div className="story-signature story-signature-macro">
+        <span className="story-macro-theme">{themeLabel}</span>
+      </div>
+    )
+  }
+
+  const prev = history[history.length - 2].value
+  const current = history[history.length - 1].value
+  const lo = Math.min(prev, current, 0)
+  const hi = Math.max(prev, current, 1)
+  const range = hi - lo || 1
+  const prevPct = ((prev - lo) / range) * 100
+  const curPct = ((current - lo) / range) * 100
+  const rising = current >= prev
+
+  return (
+    <div className="story-signature story-signature-macro">
+      <div className="story-macro-theme">{themeLabel}</div>
+      <div className="story-macro-tape">
+        <div className="story-macro-tape-track">
+          <div className="story-macro-tape-prev-marker" style={{ left: `${prevPct}%` }} />
+          <div
+            className={`story-macro-tape-fill ${rising ? 'up' : 'down'}`}
+            style={{ left: `${Math.min(prevPct, curPct)}%`, width: `${Math.max(1, Math.abs(curPct - prevPct))}%` }}
+          />
+          <div className="story-macro-tape-current-marker" style={{ left: `${curPct}%` }} />
+        </div>
+        <span className={`story-macro-tape-delta ${rising ? 'up' : 'down'}`}>
+          {prev >= 0 ? '+' : ''}{prev} → {current >= 0 ? '+' : ''}{current}
+        </span>
+      </div>
+      {sectors.length > 0 && (
+        <div className="story-macro-transmission">
+          <span className="story-macro-transmission-arrow">transmits to</span>
+          {sectors.map(s => <span key={s} className="story-macro-sector-chip">{s}</span>)}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ChorusSignature({ signal, graph }: { signal: ThesisValidationSignal; graph: EngineGraph }) {
+  const themeId = leadThemeId(signal)
+  const chorus = themeId ? buildChorus(themeId, graph) : []
+  const visible = chorus.slice(0, 4)
+  const extra = chorus.length - visible.length
+  const supports = chorus.filter(c => c.stance === 'supports').length
+  const refutes = chorus.filter(c => c.stance === 'refutes').length
+
+  return (
+    <div className="story-signature story-signature-chorus">
+      <div className="story-chorus-avatars">
+        {visible.map((c, i) => (
+          <span
+            key={c.voice.id}
+            className="story-chorus-avatar"
+            style={{ background: c.voice.avatarColor + '33', color: c.voice.avatarColor, zIndex: visible.length - i }}
+            title={`${c.voice.speaker}, ${c.voice.company}`}
+          >
+            {c.voice.avatarInitials}
+          </span>
+        ))}
+        {extra > 0 && <span className="story-chorus-avatar story-chorus-avatar-more">+{extra}</span>}
+      </div>
+      <div className="story-chorus-summary">
+        <span className="story-chorus-count">{chorus.length} voices</span>
+        <span className="story-chorus-dot">·</span>
+        <span className="story-chorus-converge">{supports} converge</span>
+        {refutes > 0 && (
+          <>
+            <span className="story-chorus-dot">·</span>
+            <span className="story-chorus-dissent">{refutes} dissent</span>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function DivergenceSignature({ signal, graph }: { signal: ThesisValidationSignal; graph: EngineGraph }) {
+  const themeId = leadThemeId(signal)
+  const chorus = themeId ? buildChorus(themeId, graph) : []
+  const supports = chorus.filter(c => c.stance === 'supports')
+  const refutes = chorus.filter(c => c.stance === 'refutes')
+  const total = supports.length + refutes.length || 1
+  const supportsPct = (supports.length / total) * 100
+
+  return (
+    <div className="story-signature story-signature-divergence">
+      <div className="story-divergence-columns">
+        <div className="story-divergence-col story-divergence-supports">
+          <div className="story-divergence-col-label">Supports ({supports.length})</div>
+          {supports.map(c => (
+            <div key={c.voice.id} className="story-divergence-voice">
+              {c.voice.speaker} <span className="story-divergence-co">· {c.voice.company}</span>
+            </div>
+          ))}
+        </div>
+        <div className="story-divergence-col story-divergence-refutes">
+          <div className="story-divergence-col-label">Refutes ({refutes.length})</div>
+          {refutes.map(c => (
+            <div key={c.voice.id} className="story-divergence-voice">
+              {c.voice.speaker} <span className="story-divergence-co">· {c.voice.company}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="story-divergence-balance-track">
+        <div className="story-divergence-balance-fill" style={{ width: `${supportsPct}%` }} />
+      </div>
+    </div>
+  )
+}
+
+function FarConnectionSignature({
+  signal, graph, onChipClick,
+}: { signal: ThesisValidationSignal; graph: EngineGraph; onChipClick: (nodeId: string) => void }) {
+  return (
+    <div className="story-signature story-signature-far">
+      <ChainRail signal={signal} graph={graph} onChipClick={onChipClick} />
+    </div>
+  )
+}
+
+function PortfolioSignature({ signal }: { signal: ThesisValidationSignal }) {
+  const { prev, current } = getEvidenceRange(signal.thesisId)
+  return (
+    <div className="story-signature story-signature-portfolio">
+      <EvidenceBar title="Thesis evidence" current={current} prev={prev} />
+    </div>
+  )
+}
+
+// ─── Card ──────────────────────────────────────────────────────────────────
+
+export default function StoryCard({ ranked, storyType, graph, metrics, isExpanded, onToggle }: Props) {
+  const { signal } = ranked
+  const router = useRouter()
+  const meta = STORY_TYPE_META[storyType]
+  const soWhat = useMemo(() => buildSoWhat(signal, graph), [signal, graph])
+  const lastNodeId = lastChainNodeId(signal)
+
+  // ChainRail's onChipClick previously opened a side-panel (EntityDrawer) in
+  // V1 Briefing. Pulse bans side drawers entirely (§2.1/§2.4), so chip clicks
+  // here navigate to the Map instead — reusing the same "Open in Map" wire
+  // rather than introducing a new drawer surface.
+  const handleChipClick = (nodeId: string) => router.push(`/map?focus=${nodeId}`)
+
+  return (
+    <div className={`story-card story-card-${storyType}${isExpanded ? ' expanded' : ''}`}>
+      <button type="button" className="story-card-header" onClick={onToggle} aria-expanded={isExpanded}>
+        <div className="story-card-top-row">
+          <span className={`story-type-badge ${meta.className}`}>{meta.label}</span>
+          <span className={`signal-status-pill ${signal.status}`}>{signal.status}</span>
+          <span className="story-card-date">{signal.date.slice(5).replace('-', '/')}</span>
+        </div>
+        <div className="signal-headline">{signal.headline}</div>
+        <div className="signal-sowhat"><strong>So what:</strong> {soWhat}</div>
+      </button>
+
+      <div className="story-card-signature-wrap">
+        {storyType === 'macro' && <MacroSignature signal={signal} graph={graph} />}
+        {storyType === 'chorus' && <ChorusSignature signal={signal} graph={graph} />}
+        {storyType === 'divergence' && <DivergenceSignature signal={signal} graph={graph} />}
+        {storyType === 'far_connection' && (
+          <FarConnectionSignature signal={signal} graph={graph} onChipClick={handleChipClick} />
+        )}
+        {storyType === 'portfolio' && <PortfolioSignature signal={signal} />}
+      </div>
+
+      {signal.affectedHoldings.length > 0 && (
+        <div className="story-card-impact-footer">
+          <span className="story-card-impact-label">Impact on you</span>
+          <div className="impact-holding-chips">
+            {signal.affectedHoldings.map(ah => (
+              <span key={ah.id} className={`impact-holding-chip ${ah.direction}`}>
+                {ah.ticker} {ah.direction === 'up' ? '↑' : ah.direction === 'down' ? '↓' : '→'}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {isExpanded && (
+        <div className="story-card-drilldown">
+          <EvidenceDrilldown entityId={signal.thesisId} graph={graph} metrics={metrics} />
+          <div className="story-card-links">
+            <Link href={`/map?focus=${lastNodeId}`} className="story-card-link">Open in Map →</Link>
+            <Link href={`/threads/${lastNodeId}`} className="story-card-link">Open in Threads →</Link>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -134,8 +134,21 @@ interface Connector {
   cx2: number; cy2: number
   labelX: number; labelY: number
   anchor: 'middle' | 'end'
-  mechText: string
+  mechText: string       // display label — may be shortened to fit the SVG lane
+  mechFullText: string   // full untruncated text — always shown via <title> hover
   pathId: string
+}
+
+// Truncates at the last full word boundary within `max` chars — never
+// mid-word — per the zero-truncation rule's tooltip exception (§2.5): the SVG
+// lane has a hard pixel budget so the on-canvas label may be shortened, but
+// the full text is always available via the native <title> tooltip below.
+function truncateAtWordBoundary(text: string, max: number): string {
+  if (text.length <= max) return text
+  const slice = text.slice(0, max)
+  const lastSpace = slice.lastIndexOf(' ')
+  const cut = lastSpace > Math.floor(max * 0.4) ? slice.slice(0, lastSpace) : slice
+  return cut.trimEnd() + '…'
 }
 
 // Build a flat map: stepIdx → { col, y, type }
@@ -164,15 +177,14 @@ function computeConnectors(
   // label for hop i when no explicit edge exists between the two nodes.
   const mechSegs = signal.mechanism.split('→').map(s => s.trim())
 
-  const mechFor = (fromIdx: number, toIdx: number, hopIdx: number, maxLen: number): string => {
+  const mechFor = (fromIdx: number, toIdx: number, hopIdx: number, maxLen: number): { display: string; full: string } => {
     const fromNodeId = chain[fromIdx].node
     const toNodeId = chain[toIdx].node
     const edge =
       (graph.edgesBySource.get(fromNodeId) ?? []).find(e => e.target === toNodeId) ??
       (graph.edgesBySource.get(toNodeId) ?? []).find(e => e.target === fromNodeId)
-    let mech = edge?.mechanismText ?? mechSegs[hopIdx] ?? ''
-    if (mech.length > maxLen) mech = mech.slice(0, maxLen - 3) + '…'
-    return mech
+    const full = edge?.mechanismText ?? mechSegs[hopIdx] ?? ''
+    return { display: truncateAtWordBoundary(full, maxLen), full }
   }
 
   const rightEdge = (b: { x: number; y: number; w: number; h: number }) =>
@@ -191,13 +203,15 @@ function computeConnectors(
     const to   = leftEdge(getChipBounds(toInfo.col, toInfo.y, toInfo.type))
     const midX = (from.x + to.x) / 2
     const above = i % 2 === 0
+    const mech = mechFor(i, i + 1, i, 52)
     connectors.push({
       x1: from.x, y1: from.y, x2: to.x, y2: to.y,
       cx1: midX, cy1: from.y, cx2: midX, cy2: to.y,
       labelX: midX,
       labelY: above ? CENTER_Y - VOICE_CHIP_H / 2 - 14 : CENTER_Y + VOICE_CHIP_H / 2 + 22,
       anchor: 'middle',
-      mechText: mechFor(i, i + 1, i, 52),
+      mechText: mech.display,
+      mechFullText: mech.full,
       pathId: `conn-${signal.thesisId}-${i}`,
     })
   }
@@ -218,13 +232,15 @@ function computeConnectors(
       const midX = (from.x + to.x) / 2
       // ~5.7px per char at 10px font; keep the label inside [fromBounds right, to.x]
       const fanMaxChars = Math.max(12, Math.floor((to.x - 10 - from.x) / 5.7))
+      const mech = mechFor(lastSeqIdx, i, lastSeqIdx + j, fanMaxChars)
       connectors.push({
         x1: from.x, y1: from.y, x2: to.x, y2: to.y,
         cx1: midX, cy1: from.y, cx2: midX, cy2: to.y,
         labelX: to.x - 8,
         labelY: to.y - 14,
         anchor: 'end',
-        mechText: mechFor(lastSeqIdx, i, lastSeqIdx + j, fanMaxChars),
+        mechText: mech.display,
+        mechFullText: mech.full,
         pathId: `conn-${signal.thesisId}-fan-${j}`,
       })
     }
@@ -320,7 +336,7 @@ export default function ChainRail({ signal, graph, onChipClick }: Props) {
               fill="#94a3b8"
               style={{ pointerEvents: 'none', userSelect: 'none' }}
             >
-              <title>{c.mechText}</title>
+              <title>{c.mechFullText}</title>
               {c.mechText}
             </text>
           </g>
@@ -471,9 +487,10 @@ export default function ChainRail({ signal, graph, onChipClick }: Props) {
                   borderColor: statusColor + '44',
                 }}
                 onClick={() => onChipClick(signal.thesisId)}
+                title={thesisTitle}
               >
                 <div className="cr-thesis-title" style={{ fontSize: 10 }}>
-                  {thesisTitle.length > 36 ? thesisTitle.slice(0, 33) + '…' : thesisTitle}
+                  {truncateAtWordBoundary(thesisTitle, 36)}
                 </div>
                 <div className="cr-thesis-evidence-track">
                   <div
