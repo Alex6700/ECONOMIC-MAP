@@ -1,50 +1,51 @@
 'use client'
 
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Suspense } from 'react'
 import TopStrip from '@/components/TopStrip'
 import AppNav from '@/components/nav/AppNav'
-import MapWrapper from '@/components/MapWrapper'
-import SoWhatPanel from '@/components/SoWhatPanel'
-import HoldingsStrip from '@/components/HoldingsStrip'
+import TerritoryBar from '@/components/map/TerritoryBar'
+import MapCanvas from '@/components/map/MapCanvas'
+import MapLegend from '@/components/map/MapLegend'
 import { useMapStore } from '@/lib/store'
-import { buildGraph, getConnectedSubgraph, getNeighbors } from '@/lib/engine/graph'
+import { buildGraph, getNeighbors } from '@/lib/engine/graph'
+import { computeMetrics } from '@/lib/engine/metrics'
+import { thesisValidationSignals } from '@/lib/data/seed'
 
 function MapPageInner() {
   const searchParams = useSearchParams()
   const focusId = searchParams.get('focus')
 
-  const { setSignalFocusActive, focusNode, selectNode, setHighlightedNodes } = useMapStore()
+  const { selectNode, setMapZoomLevel, setMapSelectedRegionId, setGraphMetrics } = useMapStore()
   const graph = useMemo(() => buildGraph(), [])
 
-  // On mount: disable signal focus, handle ?focus= deep link
+  // Compute + publish metrics once (Map v2's Level 2 theme sizing reads
+  // graphMetrics.portfolioWeight from the store, same as Pulse/Beliefs).
   useEffect(() => {
-    setSignalFocusActive(false)
+    setGraphMetrics(computeMetrics(graph, thesisValidationSignals))
+  }, [graph, setGraphMetrics])
 
-    if (focusId) {
-      const entity = graph.nodes.get(focusId)
-      if (entity) {
-        const connected = getConnectedSubgraph(graph, focusId, 'all', 3)
-        const neighbors = getNeighbors(graph, focusId)
-        setHighlightedNodes(connected)
-        selectNode(focusId, entity, neighbors)
-        focusNode(focusId)
-      }
-    }
+  // ?focus=<nodeId> deep link (from Pulse/Beliefs "Open in Map" buttons):
+  // jump straight to Level 3, centered on that node, skipping Levels 1/2.
+  useEffect(() => {
+    if (!focusId) return
+    const entity = graph.nodes.get(focusId)
+    if (!entity) return
+    const neighbors = getNeighbors(graph, focusId)
+    selectNode(focusId, entity, neighbors)
+    setMapSelectedRegionId(null)
+    setMapZoomLevel(3)
   }, [focusId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="app-shell">
       <TopStrip />
       <AppNav />
-      <div className="map-page-shell">
-        <div className="map-page-area">
-          <div className="map-canvas-area">
-            <MapWrapper />
-            <HoldingsStrip />
-          </div>
-          <SoWhatPanel />
+      <div className="map-v2-body">
+        <TerritoryBar />
+        <div className="map-v2-canvas-wrap">
+          <MapCanvas />
+          <MapLegend />
         </div>
       </div>
     </div>
