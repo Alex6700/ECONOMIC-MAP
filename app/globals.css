@@ -2704,6 +2704,25 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 }
 .story-card-link:hover { opacity: 0.7; }
 
+/* Beliefs thesis card — "Open in Threads" footer link (§3.2/§5.2), same
+   visual pattern as .story-card-link above. */
+.thesis-card-links {
+  display: flex;
+  gap: 14px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #1e1e35;
+}
+.thesis-card-link {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-gold);
+  text-decoration: none;
+  letter-spacing: 0.02em;
+  transition: opacity 0.15s;
+}
+.thesis-card-link:hover { opacity: 0.7; }
+
 /* ── Map v2 (§4) ─────────────────────────────────────────────────────────── */
 .map-v2-body {
   flex: 1;

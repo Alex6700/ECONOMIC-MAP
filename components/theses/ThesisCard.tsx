@@ -11,6 +11,7 @@
 // that re-renders buildChorus() filtered to refuting voices.
 
 import { useMemo, useState } from 'react'
+import Link from 'next/link'
 import type { Thesis, Voice, Theme, Instrument, EngineGraph } from '@/lib/engine/types'
 import type { GraphMetrics } from '@/lib/engine/metrics'
 import type { NeighborInfo } from '@/lib/engine/graph'
@@ -288,6 +289,13 @@ export default function ThesisCard({ thesis, graph, metrics, innerRef }: Props) 
           ))}
         </div>
       )}
+
+      {/* Open in Threads (§3.2/§5.2) — same visual pattern as StoryCard's
+          "Open in Map"/"Open in Threads" footer links (.story-card-links /
+          .story-card-link), reused here under a thesis-scoped class name. */}
+      <div className="thesis-card-links">
+        <Link href={`/threads/${thesis.id}`} className="thesis-card-link">Open in Threads →</Link>
+      </div>
     </div>
   )
 }
