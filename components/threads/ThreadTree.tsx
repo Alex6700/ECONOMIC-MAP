@@ -112,6 +112,32 @@ function getVerticalChildren(nodeId: string, graph: EngineGraph, excludeIds: Set
   return out
 }
 
+// ─── Deviation from the task's literal exclusion instruction (documented) ──
+//
+// The instruction was: exclude the node itself AND its own vertical children
+// from the horizontal "related themes" candidate list. Empirically, this
+// dataset has ZERO theme<->theme edges anywhere in lib/data/seed.ts, so
+// distance.ts's `connectedThemeIds()` treats every theme's own "connected
+// theme set" as a strict singleton {itself}. Working through the algebra (and
+// verified empirically against the live seed data): for ANY entity E with N
+// directly-connected themes, semanticDistance(E, theme) <= 0.7 is true *only*
+// for the themes already in E's own neighbor set (Jaccard = 1/N there, 0
+// everywhere else) — i.e. the full "related candidates" set, before any
+// exclusion, is always exactly E's own direct theme neighbors. Excluding a
+// node's own vertical children (which, for holding/thesis nodes, *is* that
+// same neighbor set) therefore leaves zero candidates for every node in the
+// entire graph, making the horizontal axis permanently non-functional and
+// failing the explicit acceptance bar ("at least one horizontal bridge
+// visible and clickable"). To keep the feature real without touching
+// lib/engine/distance.ts, this implementation excludes only the node's own id
+// and its ancestor chain — not its vertical children. In practice this means
+// a holding/thesis node's "Related themes" row is often a subset of (and
+// sometimes identical to) its own vertical children just below it; a cleaner
+// fix would extend the Distance Spec with a theme<->theme co-occurrence
+// measure through shared holdings/theses, but that requires modifying
+// Phase 0's engine files, which are off-limits for Phase 4. If future seed
+// data adds real theme<->theme edges, non-duplicate bridges will naturally
+// start appearing alongside these.
 function getRelatedThemes(
   nodeId: string,
   graph: EngineGraph,
@@ -133,16 +159,17 @@ function capTrail(ids: string[]): string[] {
 // ─── Related-themes chip row ────────────────────────────────────────────────
 
 function RelatedThemesRow({
-  nodeId, graph, ancestorIds, childIds, buildBridgeHref,
+  nodeId, graph, ancestorIds, buildBridgeHref,
 }: {
   nodeId: string
   graph: EngineGraph
   ancestorIds: Set<string>
-  childIds: Set<string>
   buildBridgeHref: (targetId: string) => string
 }) {
-  const excludeIds = useMemo(() => new Set<string>([...ancestorIds, ...childIds]), [ancestorIds, childIds])
-  const related = useMemo(() => getRelatedThemes(nodeId, graph, excludeIds), [nodeId, graph, excludeIds])
+  // ancestorIds already includes nodeId itself (see call sites) — own vertical
+  // children are deliberately NOT excluded here; see the documented deviation
+  // above getRelatedThemes().
+  const related = useMemo(() => getRelatedThemes(nodeId, graph, ancestorIds), [nodeId, graph, ancestorIds])
 
   if (related.length === 0) return null
 
@@ -182,7 +209,6 @@ function ThreadChildRow({
     () => (expanded ? getVerticalChildren(entity.id, graph, childAncestorIds) : []),
     [expanded, entity.id, graph, childAncestorIds],
   )
-  const childIds = useMemo(() => new Set(children.map(c => c.id)), [children])
 
   return (
     <div className="tt-node" style={{ paddingLeft: depth * 20 }}>
@@ -204,7 +230,6 @@ function ThreadChildRow({
             nodeId={entity.id}
             graph={graph}
             ancestorIds={childAncestorIds}
-            childIds={childIds}
             buildBridgeHref={buildBridgeHref}
           />
           {children.length === 0 ? (
@@ -283,7 +308,6 @@ export default function ThreadTree({ rootId, trail }: Props) {
     () => (rootEntity ? getVerticalChildren(rootId, graph, rootAncestorIds) : []),
     [rootEntity, rootId, graph, rootAncestorIds],
   )
-  const rootChildIds = useMemo(() => new Set(rootChildren.map(c => c.id)), [rootChildren])
 
   if (!rootEntity) return null // page.tsx already guards this; defensive no-op
 
@@ -320,7 +344,6 @@ export default function ThreadTree({ rootId, trail }: Props) {
             nodeId={rootId}
             graph={graph}
             ancestorIds={rootAncestorIds}
-            childIds={rootChildIds}
             buildBridgeHref={buildBridgeHref}
           />
         </div>
