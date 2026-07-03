@@ -2,8 +2,15 @@ import { create } from 'zustand'
 import type { GraphEntity, RenderGraph, DistanceAxis } from './engine/types'
 import type { NeighborInfo } from './engine/graph'
 import type { GraphMetrics } from './engine/metrics'
+import type { TerritoryGroupingKey } from './engine/mapLayout'
 
 export type FilterLens = 'all' | 'valuechain' | 'semantic' | 'geographic' | 'sector' | 'macro'
+
+// V2 Map (§4.2) — semantic zoom level. Deliberately independent of the generic
+// selectedNodeId/selectedEntity pair below (which Map v2 reuses as its Level 3
+// "centered entity") — mapZoomLevel just tracks which of the three fixed
+// layout modes is active.
+export type MapZoomLevel = 1 | 2 | 3
 
 // V2 Foundation (§1.4) — shared time cursor, additive only.
 export type TimeRangePreset = 'today' | 'week' | 'month' | 'quarter' | '6m'
@@ -83,6 +90,21 @@ interface MapStore {
   // the current in-memory session (resets on full page reload).
   beliefsOnboardingSeen: boolean
   setBeliefsOnboardingSeen: (v: boolean) => void
+
+  // V2 Map (§4) — additive, Map-v2-specific. mapZoomLevel/mapTerritoryMode
+  // drive lib/engine/mapLayout.ts's deterministic layout functions;
+  // mapSelectedRegionId is the Level 1 region drilled into (Level 2 scope);
+  // Level 3's centered entity reuses the existing selectedNodeId/selectedEntity
+  // pair above rather than duplicating it. mapEvidenceOpen is the bottom-docked
+  // EvidenceDrilldown panel's open state at Level 3.
+  mapZoomLevel: MapZoomLevel
+  setMapZoomLevel: (l: MapZoomLevel) => void
+  mapTerritoryMode: TerritoryGroupingKey
+  setMapTerritoryMode: (m: TerritoryGroupingKey) => void
+  mapSelectedRegionId: string | null
+  setMapSelectedRegionId: (id: string | null) => void
+  mapEvidenceOpen: boolean
+  setMapEvidenceOpen: (v: boolean) => void
 }
 
 export const useMapStore = create<MapStore>((set) => ({
@@ -138,4 +160,15 @@ export const useMapStore = create<MapStore>((set) => ({
 
   beliefsOnboardingSeen: false,
   setBeliefsOnboardingSeen: (v) => set({ beliefsOnboardingSeen: v }),
+
+  mapZoomLevel: 1,
+  setMapZoomLevel: (l) => set({ mapZoomLevel: l }),
+  mapTerritoryMode: 'sector',
+  // Switching territory grouping changes which regions exist entirely, so any
+  // in-progress Level 2/3 drill-down is no longer meaningful — reset to Level 1.
+  setMapTerritoryMode: (m) => set({ mapTerritoryMode: m, mapSelectedRegionId: null, mapZoomLevel: 1 }),
+  mapSelectedRegionId: null,
+  setMapSelectedRegionId: (id) => set({ mapSelectedRegionId: id }),
+  mapEvidenceOpen: false,
+  setMapEvidenceOpen: (v) => set({ mapEvidenceOpen: v }),
 }))
