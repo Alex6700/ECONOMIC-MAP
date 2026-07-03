@@ -1585,53 +1585,26 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 .status-pill.fading      { color: #94a3b8; border-color: #94a3b844; background: #94a3b810; }
 
 /* ── Theses page ─────────────────────────────────────────────────────────── */
-.theses-body {
+/* ── Worldview page shell (Beliefs rebuild) ──────────────────────────────── */
+.worldview-body {
   flex: 1;
   overflow-y: auto;
   padding: 24px;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
-.theses-body::-webkit-scrollbar { width: 6px; }
-.theses-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-.theses-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  max-width: 1100px;
-  margin: 0 auto;
-}
-@media (max-width: 800px) { .theses-grid { grid-template-columns: 1fr; } }
-
-.thesis-card {
-  background: #0b0b1e;
-  border: 1px solid #1e1e35;
-  border-radius: 8px;
-  padding: 16px;
-  cursor: pointer;
-  transition: border-color 0.15s;
-}
-.thesis-card:hover { border-color: #2a2a4a; }
-
-.thesis-card-header {
+.worldview-body::-webkit-scrollbar { width: 6px; }
+.worldview-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.worldview-intro {
+  max-width: 980px;
+  margin: 0 auto 18px;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 10px;
-  gap: 8px;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
 }
-.thesis-card-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.3;
-  flex: 1;
-}
-.thesis-card-badges {
-  display: flex;
-  gap: 5px;
-  flex-shrink: 0;
-}
+.worldview-title { font-size: 20px; font-weight: 700; color: var(--text-primary); }
+.worldview-subtitle { font-size: 12px; color: var(--text-muted); }
 
 /* ── Beliefs: twin conviction/evidence gauges (V2_SPEC.md §3.2) ─────────────── */
 .gauge-pair { margin: 2px 0 4px; }
@@ -1871,91 +1844,6 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
   margin: 2px 0 0;
 }
 
-/* ── Beliefs: onboarding banner (V2_SPEC.md §3.1, new) ──────────────────────── */
-.beliefs-onboarding {
-  max-width: 1100px;
-  margin: 0 auto 16px;
-  padding: 14px 16px;
-  border-radius: 8px;
-  background: rgba(96,165,250,0.06);
-  border: 1px solid rgba(96,165,250,0.2);
-}
-.beliefs-onboarding-text {
-  font-size: 13px;
-  color: var(--text-primary);
-  font-weight: 600;
-  margin-bottom: 10px;
-  white-space: normal;
-  overflow-wrap: break-word;
-}
-.beliefs-onboarding-chips { display: flex; flex-wrap: wrap; gap: 10px; }
-.beliefs-onboarding-chip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: #0b0b1e;
-  border: 1px solid #1e1e35;
-}
-.beliefs-onboarding-chip-title {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-primary);
-  white-space: normal;
-  overflow-wrap: break-word;
-  max-width: 240px;
-}
-.beliefs-onboarding-chip-actions { display: flex; gap: 4px; flex-shrink: 0; }
-.beliefs-onboarding-chip-actions button {
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding: 4px 8px;
-  border-radius: 100px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.beliefs-onboarding-chip-actions button:hover { color: var(--text-primary); border-color: #2a2a4a; }
-.beliefs-onboarding-chip-actions button.primary { color: #34d399; border-color: rgba(52,211,153,0.4); }
-
-.thesis-themes-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 10px;
-}
-.thesis-theme-chip {
-  font-size: 10px;
-  padding: 2px 8px;
-  border-radius: 100px;
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-}
-.thesis-positions-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 8px;
-}
-.thesis-position-chip {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 100px;
-  border: 1px solid rgba(245,158,11,0.3);
-  color: #f59e0b;
-  background: rgba(245,158,11,0.06);
-}
-.thesis-position-yours {
-  font-size: 9px;
-  color: var(--text-muted);
-  font-weight: 400;
-  margin-left: 2px;
-}
 
 /* ── EntityDrawer ────────────────────────────────────────────────────────── */
 .entity-drawer-scrim {
@@ -2704,24 +2592,6 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 }
 .story-card-link:hover { opacity: 0.7; }
 
-/* Beliefs thesis card — "Open in Threads" footer link (§3.2/§5.2), same
-   visual pattern as .story-card-link above. */
-.thesis-card-links {
-  display: flex;
-  gap: 14px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid #1e1e35;
-}
-.thesis-card-link {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--accent-gold);
-  text-decoration: none;
-  letter-spacing: 0.02em;
-  transition: opacity 0.15s;
-}
-.thesis-card-link:hover { opacity: 0.7; }
 
 /* ── Map v2 (§4) ─────────────────────────────────────────────────────────── */
 .map-v2-body {
@@ -3258,4 +3128,299 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 }
 .pulse-footer-viewall:hover { opacity: 0.7; }
 .pulse-frontpage .theme-field-grid { margin-top: 14px; }
+
+/* ── Worldview board (Beliefs rebuild) ───────────────────────────────────── */
+.wv-board { max-width: 980px; margin: 0 auto; }
+.wv-board-empty {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 40px 0;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.wv-board-header {
+  display: grid;
+  grid-template-columns: 1fr 72px 72px 80px 280px;
+  gap: 10px;
+  padding: 0 14px 8px;
+  align-items: center;
+}
+.wv-header-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.wv-header-col { text-align: center; }
+
+.wv-row-wrap { margin-bottom: 8px; }
+.wv-row {
+  display: grid;
+  grid-template-columns: 1fr 72px 72px 80px 280px;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: #0b0b1e;
+  border: 1px solid #1e1e35;
+  border-left-width: 3px;
+  border-radius: 8px;
+  padding: 12px 14px;
+  transition: border-color 0.15s, opacity 0.15s;
+}
+.wv-row:hover { border-color: #2a2a4a; }
+.wv-row.expanded { border-color: #2a2a4a; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+
+.wv-row-quiet { border-left-color: #334155; opacity: 0.62; }
+.wv-row-quiet:hover, .wv-row-quiet.expanded { opacity: 1; }
+.wv-row-unexpressed { border-left-color: #60a5fa; }
+.wv-row-market-disagrees, .wv-row-disagrees { border-left-color: #fbbf24; background: rgba(251,191,36,0.05); }
+.wv-row-unconfirmed { border-left-color: #a78bfa; border-style: dashed; }
+
+.wv-row-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.wv-row-kind-tag {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  padding: 1px 6px;
+}
+.wv-row-col { text-align: center; }
+.wv-cell {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.wv-cell-good { color: #34d399; }
+.wv-cell-mid { color: #fbbf24; }
+.wv-cell-bad { color: #f87171; }
+.wv-cell-unknown { color: #a78bfa; }
+.wv-row-action {
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.wv-row-unconfirmed .wv-row-action { color: #a78bfa; font-weight: 600; }
+.wv-row-market-disagrees .wv-row-action, .wv-row-disagrees .wv-row-action { color: #fbbf24; font-weight: 600; }
+.wv-row-unexpressed .wv-row-action { color: #60a5fa; font-weight: 600; }
+
+.wv-restore-dismissed {
+  display: block;
+  margin: 6px auto 0;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+.wv-restore-dismissed:hover { color: var(--text-primary); }
+
+/* Belief detail panel — expands directly under the row it belongs to */
+.belief-detail {
+  background: #0b0b1e;
+  border: 1px solid #2a2a4a;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+  padding: 16px 18px;
+}
+.belief-detail-prompt {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(167,139,250,0.06);
+  border: 1px solid rgba(167,139,250,0.25);
+}
+.belief-detail-prompt p { font-size: 12px; color: var(--text-secondary); margin: 0 0 10px; }
+.belief-detail-prompt-actions { display: flex; gap: 8px; }
+.belief-detail-prompt-actions button {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 100px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.belief-detail-prompt-actions button:hover { border-color: #2a2a4a; color: var(--text-primary); }
+.belief-detail-prompt-actions button.primary { color: #34d399; border-color: rgba(52,211,153,0.4); }
+.belief-detail-nomatch {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+.belief-detail-footer {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #1e1e35;
+  display: flex;
+  gap: 14px;
+}
+.belief-detail-trim-link {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+.belief-detail-trim-link:hover { color: #f87171; }
+
+/* Belief branch diagram */
+.belief-branch { position: relative; margin-bottom: 14px; }
+.belief-branch-svg { display: block; width: 100%; }
+.belief-branch-overlay { position: absolute; inset: 0; pointer-events: none; }
+.belief-branch-root {
+  position: absolute;
+  pointer-events: auto;
+}
+.belief-branch-root-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(96,165,250,0.08);
+  border: 1px solid rgba(96,165,250,0.3);
+}
+.belief-branch-theme-chip {
+  position: absolute;
+  width: 150px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: #12122a;
+  border: 1px solid #2a2a4a;
+  border-radius: 6px;
+  padding: 5px 8px;
+  pointer-events: auto;
+}
+.belief-branch-theme-status { display: block; font-size: 9px; color: var(--text-muted); font-weight: 500; margin-top: 2px; }
+.belief-branch-theme-empty { color: var(--text-muted); font-style: italic; font-weight: 400; }
+.belief-branch-leaf-col {
+  position: absolute;
+  top: 8px;
+  width: 320px;
+  pointer-events: auto;
+}
+.belief-branch-leaf-group-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 10px 0 5px;
+}
+.belief-branch-leaf-group-label:first-child { margin-top: 0; }
+.belief-branch-leaf-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.belief-branch-leaf-empty { font-size: 11px; color: var(--text-muted); font-style: italic; }
+.belief-branch-holding-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 100px;
+}
+.belief-branch-holding-chip.held {
+  color: #f59e0b;
+  border: 1px solid rgba(245,158,11,0.4);
+  background: rgba(245,158,11,0.08);
+}
+.belief-branch-holding-chip.proposed {
+  color: var(--text-muted);
+  border: 1px dashed var(--border-strong, #3a3a5a);
+  background: transparent;
+}
+.belief-branch-voice-chip {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 800;
+  border: 1.5px solid transparent;
+}
+.belief-branch-voice-chip.supports { border-color: #34d399; }
+.belief-branch-voice-chip.refutes { border-color: #f87171; }
+.belief-branch-threads-link {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-gold);
+  text-decoration: none;
+}
+.belief-branch-threads-link:hover { opacity: 0.7; }
+
+/* Belief composer */
+.belief-composer {
+  max-width: 980px;
+  margin: 24px auto 0;
+  padding-top: 16px;
+  border-top: 1px solid #1e1e35;
+}
+.belief-composer-row { display: flex; gap: 8px; }
+.belief-composer-input {
+  flex: 1;
+  font-size: 13px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid #1e1e35;
+  background: #0b0b1e;
+  color: var(--text-primary);
+}
+.belief-composer-input:focus { outline: none; border-color: #60a5fa55; }
+.belief-composer-test-btn, .belief-composer-add-btn {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(245,158,11,0.4);
+  background: rgba(245,158,11,0.08);
+  color: var(--accent-gold);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.belief-composer-test-btn:hover, .belief-composer-add-btn:hover { background: rgba(245,158,11,0.16); }
+.belief-composer-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.belief-composer-chip {
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 100px;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.belief-composer-chip-themes { border-color: rgba(96,165,250,0.4); color: #60a5fa; }
+.belief-composer-chip-good { border-color: rgba(52,211,153,0.4); color: #34d399; }
+.belief-composer-chip-bad { border-color: rgba(248,113,113,0.4); color: #f87171; }
+.belief-composer-add-btn { margin-left: auto; }
 

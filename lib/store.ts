@@ -84,12 +84,19 @@ interface MapStore {
   timeRangePreset: TimeRangePreset
   setTimeRangePreset: (p: TimeRangePreset) => void
 
-  // V2 Beliefs (§3.1) — onboarding banner shown once per session, above the
-  // thesis board, when a portfolio exists. No backend persistence — this
-  // just prevents the banner reappearing after the user dismisses it within
-  // the current in-memory session (resets on full page reload).
-  beliefsOnboardingSeen: boolean
-  setBeliefsOnboardingSeen: (v: boolean) => void
+  // Worldview board (Beliefs rebuild) — session-only state, no backend.
+  // confirmedInferredIds: inferred (portfolio-only) belief ids the user has
+  // clicked "Adopt" on, flipping Mind from "?" to confirmed. dismissedIds:
+  // any belief (thesis, inferred, or freeform) the user clicked "Trim" on,
+  // hidden from the active board. freeformBeliefs: text the user typed into
+  // the composer and chose to add to their worldview.
+  confirmedInferredIds: Set<string>
+  confirmInferredBelief: (id: string) => void
+  dismissedBeliefIds: Set<string>
+  dismissBelief: (id: string) => void
+  restoreDismissedBeliefs: () => void
+  freeformBeliefs: Array<{ id: string; text: string }>
+  addFreeformBelief: (text: string) => void
 
   // V2 Map (§4) — additive, Map-v2-specific. mapZoomLevel/mapTerritoryMode
   // drive lib/engine/mapLayout.ts's deterministic layout functions;
@@ -158,8 +165,15 @@ export const useMapStore = create<MapStore>((set) => ({
   timeRangePreset: 'today',
   setTimeRangePreset: (p) => set({ timeRangePreset: p }),
 
-  beliefsOnboardingSeen: false,
-  setBeliefsOnboardingSeen: (v) => set({ beliefsOnboardingSeen: v }),
+  confirmedInferredIds: new Set(),
+  confirmInferredBelief: (id) => set((s) => ({ confirmedInferredIds: new Set(s.confirmedInferredIds).add(id) })),
+  dismissedBeliefIds: new Set(),
+  dismissBelief: (id) => set((s) => ({ dismissedBeliefIds: new Set(s.dismissedBeliefIds).add(id) })),
+  restoreDismissedBeliefs: () => set({ dismissedBeliefIds: new Set() }),
+  freeformBeliefs: [],
+  addFreeformBelief: (text) => set((s) => ({
+    freeformBeliefs: [...s.freeformBeliefs, { id: `freeform-${s.freeformBeliefs.length}-${text.slice(0, 8)}`, text }],
+  })),
 
   mapZoomLevel: 1,
   setMapZoomLevel: (l) => set({ mapZoomLevel: l }),
