@@ -27,14 +27,31 @@ interface Props {
   metrics: GraphMetrics
   isExpanded: boolean
   onToggle: () => void
+  /** 'lead' = the hero story (bigger, signature always visible, portfolio
+   *  challenge/confirm badge). 'list' = a compact "also moved" row — the
+   *  signature and so-what only render once expanded, so the collapsed row
+   *  reads as a single scannable line instead of a full card. Default 'list'. */
+  variant?: 'lead' | 'list'
+  portfolioFocusOn?: boolean
 }
 
-const STORY_TYPE_META: Record<StoryType, { label: string; className: string }> = {
+// Labels match the taxonomy as the user names it: chorus (concordant claims
+// across managements), far link (a causal chain built from otherwise
+// disconnected statements), contradiction (discordant claims), macro
+// (central-bank/gov), and validates/weakens (an established thesis's
+// evidence moving up or down this quarter — computed per-signal below since
+// it depends on evidenceDelta's sign, not a fixed label).
+const STORY_TYPE_META: Record<Exclude<StoryType, 'portfolio'>, { label: string; className: string }> = {
   macro:          { label: 'Macro',          className: 'story-badge-macro' },
   chorus:         { label: 'Chorus',         className: 'story-badge-chorus' },
-  divergence:     { label: 'Divergence',     className: 'story-badge-divergence' },
-  far_connection: { label: 'Far Connection', className: 'story-badge-far' },
-  portfolio:      { label: 'Portfolio',      className: 'story-badge-portfolio' },
+  divergence:     { label: 'Contradiction',  className: 'story-badge-divergence' },
+  far_connection: { label: 'Far link',       className: 'story-badge-far' },
+}
+
+function portfolioMeta(evidenceDelta: number): { label: string; className: string } {
+  return evidenceDelta >= 0
+    ? { label: 'Validates', className: 'story-badge-portfolio story-badge-validates' }
+    : { label: 'Weakens', className: 'story-badge-portfolio story-badge-weakens' }
 }
 
 function leadThemeId(signal: ThesisValidationSignal): string | null {
@@ -221,12 +238,19 @@ function PortfolioSignature({ signal }: { signal: ThesisValidationSignal }) {
 
 // ─── Card ──────────────────────────────────────────────────────────────────
 
-export default function StoryCard({ ranked, storyType, graph, metrics, isExpanded, onToggle }: Props) {
-  const { signal } = ranked
+export default function StoryCard({
+  ranked, storyType, graph, metrics, isExpanded, onToggle, variant = 'list', portfolioFocusOn = false,
+}: Props) {
+  const { signal, score } = ranked
   const router = useRouter()
-  const meta = STORY_TYPE_META[storyType]
+  const meta = storyType === 'portfolio' ? portfolioMeta(score.evidenceDelta) : STORY_TYPE_META[storyType]
   const soWhat = useMemo(() => buildSoWhat(signal, graph), [signal, graph])
   const lastNodeId = lastChainNodeId(signal)
+  const isLead = variant === 'lead'
+  // In compact 'list' mode the signature/so-what are only worth the vertical
+  // space once the row is expanded — the collapsed row is headline + impact
+  // only, so "also moved" reads as a scannable list, not five more full cards.
+  const showBody = isLead || isExpanded
 
   // ChainRail's onChipClick previously opened a side-panel (EntityDrawer) in
   // V1 Briefing. Pulse bans side drawers entirely (§2.1/§2.4), so chip clicks
@@ -235,26 +259,33 @@ export default function StoryCard({ ranked, storyType, graph, metrics, isExpande
   const handleChipClick = (nodeId: string) => router.push(`/map?focus=${nodeId}`)
 
   return (
-    <div className={`story-card story-card-${storyType}${isExpanded ? ' expanded' : ''}`}>
+    <div className={`story-card story-card-${storyType}${isExpanded ? ' expanded' : ''}${isLead ? ' story-card-lead' : ' story-card-list'}`}>
       <button type="button" className="story-card-header" onClick={onToggle} aria-expanded={isExpanded}>
         <div className="story-card-top-row">
           <span className={`story-type-badge ${meta.className}`}>{meta.label}</span>
           <span className={`signal-status-pill ${signal.status}`}>{signal.status}</span>
+          {portfolioFocusOn && isLead && signal.status !== 'neutral' && (
+            <span className={`story-portfolio-badge ${signal.status}`}>
+              {signal.status === 'validated' ? 'Confirms your thesis' : 'Challenges your thesis'}
+            </span>
+          )}
           <span className="story-card-date">{signal.date.slice(5).replace('-', '/')}</span>
         </div>
         <div className="signal-headline">{signal.headline}</div>
-        <div className="signal-sowhat"><strong>So what:</strong> {soWhat}</div>
+        {showBody && <div className="signal-sowhat"><strong>So what:</strong> {soWhat}</div>}
       </button>
 
-      <div className="story-card-signature-wrap">
-        {storyType === 'macro' && <MacroSignature signal={signal} graph={graph} />}
-        {storyType === 'chorus' && <ChorusSignature signal={signal} graph={graph} />}
-        {storyType === 'divergence' && <DivergenceSignature signal={signal} graph={graph} />}
-        {storyType === 'far_connection' && (
-          <FarConnectionSignature signal={signal} graph={graph} onChipClick={handleChipClick} />
-        )}
-        {storyType === 'portfolio' && <PortfolioSignature signal={signal} />}
-      </div>
+      {showBody && (
+        <div className="story-card-signature-wrap">
+          {storyType === 'macro' && <MacroSignature signal={signal} graph={graph} />}
+          {storyType === 'chorus' && <ChorusSignature signal={signal} graph={graph} />}
+          {storyType === 'divergence' && <DivergenceSignature signal={signal} graph={graph} />}
+          {storyType === 'far_connection' && (
+            <FarConnectionSignature signal={signal} graph={graph} onChipClick={handleChipClick} />
+          )}
+          {storyType === 'portfolio' && <PortfolioSignature signal={signal} />}
+        </div>
+      )}
 
       {signal.affectedHoldings.length > 0 && (
         <div className="story-card-impact-footer">
