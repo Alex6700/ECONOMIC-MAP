@@ -25,10 +25,10 @@ const COUNTRY_THEME_HINTS: Record<string, string> = {
 }
 
 const MOMENTUM_ARROW: Record<string, string> = {
-  heating: '▲', cooling: '▼', stable: '—', forming: '◆',
+  heating: '▲', cooling: '▼', stable: '—', emerging: '◆',
 }
 const MOMENTUM_COLOR: Record<string, string> = {
-  heating: '#34d399', cooling: '#60a5fa', stable: 'var(--text-muted)', forming: '#a78bfa',
+  heating: '#34d399', cooling: '#60a5fa', stable: 'var(--text-muted)', emerging: '#a78bfa',
 }
 
 const BAR_W = 560

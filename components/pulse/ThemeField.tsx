@@ -37,7 +37,7 @@ const MOMENTUM_META: Record<Momentum, { label: string; arrow: string; color: str
   heating: { label: 'Heating', arrow: '▲', color: '#f97316' },
   cooling: { label: 'Cooling', arrow: '▼', color: '#60a5fa' },
   stable: { label: 'Stable', arrow: '—', color: '#94a3b8' },
-  forming: { label: 'Forming', arrow: '◆', color: '#fbbf24' },
+  emerging: { label: 'Emerging', arrow: '◆', color: '#fbbf24' },
 }
 
 // Portfolio-impact footer chip: which held instruments does this theme touch,

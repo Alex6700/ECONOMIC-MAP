@@ -95,12 +95,12 @@ export function semanticDistance(aId: string, bId: string, graph: EngineGraph): 
 // series: a change of at least 1 point (the smallest meaningful move in this
 // dataset's consensusShift/evidence scales) in either direction is
 // heating/cooling; anything smaller is 'stable'.
-export type Momentum = 'heating' | 'cooling' | 'stable' | 'forming'
+export type Momentum = 'heating' | 'cooling' | 'stable' | 'emerging'
 
 const MOMENTUM_DELTA_THRESHOLD = 1
 
 export function classifyMomentum(history: QuarterPoint[], status: ThemeStatus): Momentum {
-  if (status === 'forming') return 'forming'
+  if (status === 'emerging') return 'emerging'
   if (history.length < 2) return 'stable'
   const last = history[history.length - 1].value
   const prev = history[history.length - 2].value

@@ -130,7 +130,7 @@ export default function ThemeClusterView({ graph, metrics }: Props) {
             const momentum = classifyMomentum(hist, theme.type === 'theme' ? theme.status : 'established')
             const color = MOMENTUM_COLOR[momentum]
             const arrow = MOMENTUM_ARROW[momentum]
-            const isForming = momentum === 'forming'
+            const isForming = momentum === 'emerging'
             const isSelected = selectedId === r.id
 
             // Neighbor holdings (tickers)

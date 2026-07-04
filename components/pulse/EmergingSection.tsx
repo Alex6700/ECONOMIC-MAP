@@ -26,7 +26,7 @@ function monthDay(iso: string): string {
 }
 
 export default function EmergingSection({ graph }: Props) {
-  const forming = useMemo(() => allThemes.filter(t => t.status === 'forming'), [])
+  const forming = useMemo(() => allThemes.filter(t => t.status === 'emerging'), [])
   const fading = useMemo(() => allThemes.filter(t => t.status === 'fading'), [])
 
   if (forming.length === 0 && fading.length === 0) {

@@ -16,7 +16,7 @@ export type EdgeKind =
   | 'CHILD_OF'
 
 export type Direction = 'bullish' | 'bearish' | 'neutral'
-export type ThemeStatus = 'forming' | 'building' | 'established' | 'fading'
+export type ThemeStatus = 'emerging' | 'established' | 'peaking' | 'fading'
 export type ThesisStatus = 'validated' | 'challenged' | 'neutral'
 export type TradeDirection = 'long' | 'short'
 export type ValidationStatus = 'validated' | 'challenged' | 'neutral'
@@ -60,7 +60,7 @@ export interface Theme {
   fiscalQuarter: number
   consensusShift: number       // signed delta — positive = gaining consensus
   breadthIndustries: number    // # industries where this is primary signal
-  breadthTotalSectors: number
+  sectorDenominator: number
   conflictScore: number        // 0–100; high = contradicting voices in evidence
   intersectionCount: number    // # theme intersections this quarter
   companyCount: number         // # companies mentioning this theme

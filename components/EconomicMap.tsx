@@ -162,8 +162,8 @@ function drawNode(
 
   const themeStatus = node.type === 'theme' ? (entity?.status as string) : null
 
-  // 'forming': slow pulsing dashed ring
-  if (themeStatus === 'forming' && !highlightActive) {
+  // 'emerging': slow pulsing dashed ring
+  if (themeStatus === 'emerging' && !highlightActive) {
     const pulseT = (Math.sin(now / 900) + 1) / 2
     ctx.beginPath()
     ctx.arc(x, y, r + 4 + pulseT * 4, 0, Math.PI * 2)
@@ -174,8 +174,8 @@ function drawNode(
     ctx.setLineDash([])
   }
 
-  // 'building': expanding ripple ring — signals a growing theme
-  if (themeStatus === 'building' && !highlightActive) {
+  // 'peaking': expanding ripple ring — signals a theme at maximum strength
+  if (themeStatus === 'peaking' && !highlightActive) {
     const growT = (now / 2200) % 1
     const growR = r + growT * 10
     const growAlpha = (1 - growT) * 0.35
